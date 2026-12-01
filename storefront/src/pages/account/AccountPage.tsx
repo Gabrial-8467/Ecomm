@@ -107,10 +107,10 @@ export const AccountPage: React.FC = () => {
       setLoadingAddresses(true);
       const [addrRes, ordersRes] = await Promise.all([
         api.get('/addresses'),
-        api.get('/orders'),
+        api.get('/orders', { params: { page: 1, limit: 1 } }),
       ]);
       setAddresses(addrRes.data?.data || []);
-      setOrdersCount(ordersRes.data?.data?.length || 0);
+      setOrdersCount(ordersRes.data?.pagination?.total ?? (ordersRes.data?.data?.length || 0));
     } catch (err) {
       console.error('Failed to load customer profile info:', err);
     } finally {

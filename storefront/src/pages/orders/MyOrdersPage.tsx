@@ -8,6 +8,9 @@ import { Package, ChevronRight, ShoppingBag, ArrowRight } from 'lucide-react';
 export const MyOrdersPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalOrders, setTotalOrders] = useState(0);
   const { isAuthenticated, user } = useAuthStore();
   const navigate = useNavigate();
 
@@ -18,9 +21,15 @@ export const MyOrdersPage: React.FC = () => {
     }
 
     async function fetchOrders() {
+      setIsLoading(true);
       try {
-        const response = await api.get('/orders');
+        const response = await api.get('/orders', { params: { page, limit: 10 } });
         setOrders(response.data?.data || []);
+        const pagination = response.data?.pagination;
+        if (pagination) {
+          setTotalPages(pagination.totalPages || 1);
+          setTotalOrders(pagination.total || 0);
+        }
       } catch (err) {
         console.error('Failed to load past orders:', err);
       } finally {
@@ -28,7 +37,7 @@ export const MyOrdersPage: React.FC = () => {
       }
     }
     fetchOrders();
-  }, [isAuthenticated, user, navigate]);
+  }, [isAuthenticated, user, navigate, page]);
 
   const getStatusBadge = (status: Order['status']) => {
     switch (status) {
@@ -153,6 +162,32 @@ export const MyOrdersPage: React.FC = () => {
               </div>
             </Link>
           ))}
+
+          {totalPages > 1 && (
+            <div className="pt-4 flex items-center justify-between border-t border-neutral-200">
+              <p className="text-xs text-neutral-500">
+                Page {page} of {totalPages} ({totalOrders} orders)
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1 || isLoading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-3.5 py-2 text-xs font-medium rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || isLoading}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3.5 py-2 text-xs font-medium rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
