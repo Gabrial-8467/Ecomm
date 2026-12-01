@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+const safeImageUrl = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .refine((val) => val.startsWith('/') || /^https?:\/\//i.test(val), {
+    message: 'Image URL must start with /, http://, or https://',
+  });
+
 export const checkoutSchema = z.object({
   deliveryAddressId: z.string().optional(),
   fulfillmentType: z.enum(['DELIVERY', 'STORE_PICKUP']).default('DELIVERY'),
@@ -29,7 +38,7 @@ export const updateOrderStatusSchema = z.object({
   deliveryOtp: z.string().optional(),
   bypassOtp: z.boolean().optional(),
   bypassReason: z.string().max(255).optional(),
-  proofOfDeliveryImage: z.string().optional(),
+  proofOfDeliveryImage: safeImageUrl.optional(),
 });
 
 export const assignDeliveryAgentSchema = z.object({
@@ -49,7 +58,7 @@ export const returnOrderItemSchema = z.object({
 export const returnOrderSchema = z.object({
   reason: z.string().min(3, 'Return/replacement reason is required').max(100),
   details: z.string().max(500).optional(),
-  images: z.array(z.string()).max(4).optional().default([]),
+  images: z.array(safeImageUrl).max(4).optional().default([]),
   items: z.array(returnOrderItemSchema).optional(),
 });
 

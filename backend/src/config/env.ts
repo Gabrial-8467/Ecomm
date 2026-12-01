@@ -32,4 +32,12 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+if (
+  parsed.data.NODE_ENV === 'production' &&
+  parsed.data.JWT_ACCESS_SECRET === parsed.data.JWT_REFRESH_SECRET
+) {
+  console.error('❌ Invalid backend environment configuration: JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be distinct in production.');
+  process.exit(1);
+}
+
 export const env = parsed.data;
