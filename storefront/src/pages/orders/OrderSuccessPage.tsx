@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { Order } from '../../types/index.js';
+import { useAuthStore } from '../../store/authStore.js';
 import {
   CheckCircle2,
   Clock,
@@ -45,6 +46,8 @@ const STATUS_STEPS = [
 
 export const OrderSuccessPage: React.FC = () => {
   const { orderNumber } = useParams<{ orderNumber: string }>();
+  const navigate = useNavigate();
+  const { isAuthenticated, user } = useAuthStore();
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -98,6 +101,12 @@ export const OrderSuccessPage: React.FC = () => {
   }, [order, selectedReturnItems]);
 
   useEffect(() => {
+    if (!orderNumber) return;
+    if (!isAuthenticated || user?.role === 'ADMIN' || user?.role === 'STAFF') {
+      navigate(`/login?redirect=${encodeURIComponent(`/orders/${orderNumber}`)}`, { replace: true });
+      return;
+    }
+
     async function fetchOrder() {
       if (!orderNumber) return;
       setIsLoading(true);
@@ -111,7 +120,7 @@ export const OrderSuccessPage: React.FC = () => {
       }
     }
     fetchOrder();
-  }, [orderNumber]);
+  }, [orderNumber, isAuthenticated, user, navigate]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
