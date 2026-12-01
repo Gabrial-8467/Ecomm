@@ -19,40 +19,29 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-function parseCsv(text: string): Record<string, string>[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  if (lines.length < 2) return [];
+interface BulkPreviewRow {
+  rowNumber: number;
+  name: string;
+  sku: string;
+  category: string;
+  price: number;
+  stock: number | null;
+  action: 'create' | 'update';
+  valid: boolean;
+  error: string | null;
+}
 
-  const headers = lines[0].split(',').map((h) => h.trim().replace(/^["']|["']$/g, ''));
-  const rows: Record<string, string>[] = [];
+interface BulkPreviewResult {
+  rows: BulkPreviewRow[];
+  totalRows: number;
+  validCount: number;
+  invalidCount: number;
+}
 
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    const values: string[] = [];
-    let cur = '';
-    let inQuote = false;
-
-    for (let c = 0; c < line.length; c++) {
-      const char = line[c];
-      if (char === '"' || char === "'") {
-        inQuote = !inQuote;
-      } else if (char === ',' && !inQuote) {
-        values.push(cur.trim());
-        cur = '';
-      } else {
-        cur += char;
-      }
-    }
-    values.push(cur.trim());
-
-    const rowObj: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      rowObj[h] = values[idx] || '';
-    });
-    rows.push(rowObj);
-  }
-
-  return rows;
+interface BulkImportError {
+  row: number;
+  sku?: string;
+  error: string;
 }
 
 export const ProductsListPage: React.FC = () => {
@@ -67,10 +56,13 @@ export const ProductsListPage: React.FC = () => {
     totalPages: 1,
   });
 
-  // Bulk Import state
+  // Bulk Excel Import state
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
-  const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedFileName, setSelectedFileName] = useState('');
+  const [previewData, setPreviewData] = useState<BulkPreviewResult | null>(null);
+  const [importErrors, setImportErrors] = useState<BulkImportError[]>([]);
+  const [isParsingPreview, setIsParsingPreview] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<{ id: string; name: string } | null>(null);
   const [isDeactivating, setIsDeactivating] = useState(false);
@@ -125,63 +117,106 @@ export const ProductsListPage: React.FC = () => {
     }
   };
 
+  const resetBulkModal = () => {
+    setBulkModalOpen(false);
+    setSelectedFile(null);
+    setSelectedFileName('');
+    setPreviewData(null);
+    setImportErrors([]);
+  };
+
   const handleDownloadTemplate = async () => {
     try {
       const res = await api.get('/products/bulk-template', { responseType: 'blob' });
-      const blob = new Blob([res.data], { type: 'text/csv' });
+      const blob = new Blob([res.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'products_bulk_import_template.csv';
+      a.download = 'products_bulk_import_template.xlsx';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
-      toast.success('Downloaded bulk import CSV template');
+      toast.success('Downloaded bulk import Excel template (.xlsx)');
     } catch (err) {
-      toast.error('Failed to download template');
+      toast.error('Failed to download Excel template');
+    }
+  };
+
+  const processSelectedExcelFile = async (file: File) => {
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      toast.error('Please upload an Excel workbook (.xlsx)');
+      return;
+    }
+
+    setIsParsingPreview(true);
+    setImportErrors([]);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await api.post('/products/bulk-preview', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const preview: BulkPreviewResult = res.data?.data;
+      setSelectedFile(file);
+      setSelectedFileName(file.name);
+      setPreviewData(preview);
+      toast.success(`Loaded ${preview.totalRows} row(s) from ${file.name}`);
+    } catch (err: any) {
+      setSelectedFile(null);
+      setSelectedFileName('');
+      setPreviewData(null);
+      toast.error(err.response?.data?.error?.message || 'Could not read Excel workbook');
+    } finally {
+      setIsParsingPreview(false);
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      const parsed = parseCsv(content);
-      if (parsed.length === 0) {
-        toast.error('Could not parse any valid rows from CSV');
-        return;
-      }
-      setParsedRows(parsed);
-      setSelectedFileName(file.name);
-      toast.success(`Loaded ${parsed.length} row(s) from ${file.name}`);
-    };
-    reader.readAsText(file);
     e.target.value = '';
+    if (!file) return;
+    processSelectedExcelFile(file);
+  };
+
+  const handleDropExcel = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    processSelectedExcelFile(file);
   };
 
   const handleSubmitBulkImport = async () => {
-    if (parsedRows.length === 0) {
-      toast.error('Please select and parse a CSV file first');
+    if (!selectedFile) {
+      toast.error('Please select an Excel (.xlsx) file first');
       return;
     }
 
     setIsImporting(true);
+    setImportErrors([]);
     try {
-      const res = await api.post('/products/bulk-import', { rows: parsedRows });
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      const res = await api.post('/products/bulk-import', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
       const data = res.data?.data;
-      toast.success(
-        `Import complete: ${data.createdProducts} created, ${data.updatedVariants} updated (${data.totalProcessed} total)`
-      );
-      setBulkModalOpen(false);
-      setParsedRows([]);
-      setSelectedFileName('');
+      const summary = `${data.createdCount ?? 0} created, ${data.updatedCount ?? 0} updated (${data.total ?? 0} total)`;
+
+      if (data.failedCount > 0) {
+        setImportErrors(data.errors || []);
+        toast.warning(`Import finished with ${data.failedCount} error(s): ${summary}`);
+        fetchProducts();
+        return;
+      }
+
+      toast.success(`Excel import complete: ${summary}`);
+      resetBulkModal();
       fetchProducts();
     } catch (err: any) {
-      toast.error(err.response?.data?.error?.message || 'Failed to import CSV');
+      toast.error(err.response?.data?.error?.message || 'Failed to import Excel file');
     } finally {
       setIsImporting(false);
     }
@@ -204,7 +239,7 @@ export const ProductsListPage: React.FC = () => {
             className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
           >
             <UploadCloud className="w-4 h-4 text-slate-600" />
-            <span>Bulk CSV Import</span>
+            <span>Bulk Excel Import</span>
           </button>
 
           <Link
@@ -471,41 +506,38 @@ export const ProductsListPage: React.FC = () => {
         />
       </div>
 
-      {/* Bulk CSV Import Modal */}
+      {/* Bulk Excel Import Modal */}
       {bulkModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-3xl w-full border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
                   <FileSpreadsheet className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Bulk Product & Inventory Import</h3>
+                  <h3 className="text-base font-bold text-slate-900">Bulk Excel Product &amp; Inventory Import</h3>
                   <p className="text-xs text-slate-500">
-                    Create or update products, prices, and stock quantities via CSV
+                    Create or update products, prices, and stock quantities using an Excel (.xlsx) workbook
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setBulkModalOpen(false);
-                  setParsedRows([]);
-                  setSelectedFileName('');
-                }}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                disabled={isImporting}
+                onClick={resetBulkModal}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Step 1: Download Template */}
+            {/* Step 1: Download Excel Template */}
             <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div>
-                <p className="font-bold text-slate-900">Step 1: Download Standard CSV Template</p>
+                <p className="font-bold text-slate-900">Step 1: Download Excel Template</p>
                 <p className="text-slate-500 text-[11px] mt-0.5">
-                  Contains headers: Name, Slug, Category, SKU, Price, MRP, Stock, Specs JSON
+                  Includes formatted columns (Name, SKU, Variant, Price, MRP, Category, Brand, Stock, Specs) plus a store categories/brands reference tab
                 </p>
               </div>
               <button
@@ -513,85 +545,144 @@ export const ProductsListPage: React.FC = () => {
                 onClick={handleDownloadTemplate}
                 className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-xl font-bold flex items-center gap-1.5 shrink-0 shadow-2xs transition-colors cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-slate-600" />
-                <span>Download Template (.csv)</span>
+                <Download className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Download Template (.xlsx)</span>
               </button>
             </div>
 
-            {/* Step 2: Upload CSV */}
+            {/* Step 2: Upload Excel Workbook */}
             <div className="space-y-2">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                Step 2: Upload Your Completed CSV File
+                Step 2: Upload Completed Excel Workbook (.xlsx)
               </label>
 
-              <label className="border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer bg-slate-50/60 hover:bg-amber-50/20 transition-all text-center">
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={handleDropExcel}
+                className="border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer bg-slate-50/60 hover:bg-amber-50/20 transition-all text-center"
+              >
                 <input
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   onChange={handleFileChange}
+                  disabled={isParsingPreview || isImporting}
                   className="hidden"
                 />
                 <div className="w-10 h-10 rounded-full bg-white shadow-xs flex items-center justify-center text-slate-600">
-                  <UploadCloud className="w-5 h-5 text-amber-600" />
+                  {isParsingPreview ? (
+                    <Loader2 className="w-5 h-5 text-amber-600 animate-spin" />
+                  ) : (
+                    <UploadCloud className="w-5 h-5 text-amber-600" />
+                  )}
                 </div>
                 <div>
                   <p className="text-xs font-bold text-slate-900">
-                    {selectedFileName ? selectedFileName : 'Click or drag CSV file here to upload'}
+                    {isParsingPreview
+                      ? 'Reading Excel workbook...'
+                      : selectedFileName
+                        ? selectedFileName
+                        : 'Click or drag .xlsx Excel file here to upload'}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Supports 100+ rows of products & SKUs
+                    Excel (.xlsx) workbooks up to 5 MB • Supports 100+ rows of products &amp; SKUs
                   </p>
                 </div>
               </label>
             </div>
 
             {/* Step 3: Preview */}
-            {parsedRows.length > 0 && (
+            {previewData && previewData.rows.length > 0 && (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-slate-800">
-                    Preview Data ({parsedRows.length} rows detected)
+                    Preview Data ({previewData.totalRows} row{previewData.totalRows === 1 ? '' : 's'})
                   </span>
-                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> Ready for Import
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" /> {previewData.validCount} Valid
+                    </span>
+                    {previewData.invalidCount > 0 && (
+                      <span className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" /> {previewData.invalidCount} Invalid
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-48 text-[11px]">
+                <div className="border border-slate-200 rounded-xl overflow-x-auto max-h-56 text-[11px]">
                   <table className="w-full text-left">
                     <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[9px] tracking-wider border-b border-slate-200 sticky top-0">
                       <tr>
+                        <th className="p-2">Row</th>
+                        <th className="p-2">Action</th>
                         <th className="p-2">Name</th>
                         <th className="p-2">Category</th>
                         <th className="p-2">SKU</th>
                         <th className="p-2 text-right">Price</th>
                         <th className="p-2 text-right">Stock</th>
+                        <th className="p-2">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 bg-white">
-                      {parsedRows.slice(0, 5).map((row, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          <td className="p-2 font-medium text-slate-900 max-w-[150px] truncate">
-                            {row.Name || row.name || 'Untitled'}
+                      {previewData.rows.slice(0, 10).map((row) => (
+                        <tr key={row.rowNumber} className="hover:bg-slate-50">
+                          <td className="p-2 font-mono text-slate-500">#{row.rowNumber}</td>
+                          <td className="p-2">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                row.action === 'update'
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : 'bg-emerald-50 text-emerald-700'
+                              }`}
+                            >
+                              {row.action}
+                            </span>
                           </td>
-                          <td className="p-2 text-slate-600">{row.Category || row.category || 'N/A'}</td>
-                          <td className="p-2 font-mono text-slate-700">{row.SKU || row.sku || 'Auto'}</td>
+                          <td className="p-2 font-medium text-slate-900 max-w-[160px] truncate">
+                            {row.name || 'Untitled'}
+                          </td>
+                          <td className="p-2 text-slate-600">{row.category || 'N/A'}</td>
+                          <td className="p-2 font-mono text-slate-700">{row.sku || 'Missing'}</td>
                           <td className="p-2 text-right font-mono font-bold text-slate-900">
-                            ₹{Number(row.Price || row.price || 0).toLocaleString('en-IN')}
+                            ₹{Number(row.price || 0).toLocaleString('en-IN')}
                           </td>
                           <td className="p-2 text-right font-mono text-slate-700">
-                            {row.Stock || row.stock || 0}
+                            {row.stock ?? (row.action === 'update' ? 'Keep' : 5)}
+                          </td>
+                          <td className="p-2">
+                            {row.valid ? (
+                              <span className="text-emerald-700 font-semibold">Ready</span>
+                            ) : (
+                              <span className="text-rose-600 font-semibold">{row.error}</span>
+                            )}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  {parsedRows.length > 5 && (
+                  {previewData.rows.length > 10 && (
                     <div className="p-2 text-center text-[10px] text-slate-400 bg-slate-50 border-t border-slate-100">
-                      ...and {parsedRows.length - 5} more rows
+                      ...and {previewData.rows.length - 10} more rows
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {importErrors.length > 0 && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5 text-xs">
+                <p className="font-bold text-rose-800 flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{importErrors.length} row(s) could not be imported:</span>
+                </p>
+                <ul className="space-y-1 max-h-28 overflow-y-auto text-[11px] text-rose-700 list-disc pl-5">
+                  {importErrors.map((err, i) => (
+                    <li key={i}>
+                      Row #{err.row}
+                      {err.sku ? ` (${err.sku})` : ''}: {err.error}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -599,24 +690,23 @@ export const ProductsListPage: React.FC = () => {
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => {
-                  setBulkModalOpen(false);
-                  setParsedRows([]);
-                  setSelectedFileName('');
-                }}
-                className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                disabled={isImporting}
+                onClick={resetBulkModal}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer disabled:opacity-40"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={isImporting || parsedRows.length === 0}
+                disabled={isImporting || isParsingPreview || !selectedFile || (previewData?.validCount ?? 0) === 0}
                 onClick={handleSubmitBulkImport}
                 className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors disabled:opacity-40 flex items-center gap-1.5 cursor-pointer"
               >
                 {isImporting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>
-                  {isImporting ? 'Importing Products...' : `Import ${parsedRows.length} Products`}
+                  {isImporting
+                    ? 'Importing Products...'
+                    : `Import ${previewData?.validCount ?? 0} Valid Row${(previewData?.validCount ?? 0) === 1 ? '' : 's'}`}
                 </span>
               </button>
             </div>

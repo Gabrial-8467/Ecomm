@@ -2,7 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { ProductService } from './product.service.js';
 import { sendSuccess, sendCreated } from '../../utils/response.js';
 import { paramToString } from '../../utils/params.js';
-import { NotFoundError } from '../../utils/errors.js';
+import { NotFoundError, BadRequestError } from '../../utils/errors.js';
+import { parseProductsExcelBuffer } from './product-excel.js';
 
 const productService = new ProductService();
 
@@ -79,12 +80,36 @@ export class ProductController {
     }
   }
 
+  async bulkPreview(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      let items: any[];
+      if (req.file) {
+        items = await parseProductsExcelBuffer(req.file.buffer);
+      } else {
+        const bodyItems = Array.isArray(req.body) ? req.body : req.body.items || req.body.rows;
+        if (!Array.isArray(bodyItems) || bodyItems.length === 0) {
+          throw new BadRequestError('Please upload an Excel (.xlsx) file or provide product rows.');
+        }
+        items = bodyItems;
+      }
+      const preview = await productService.previewBulkImport(items);
+      sendSuccess(res, preview);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async bulkImport(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const items = Array.isArray(req.body) ? req.body : req.body.items;
-      if (!Array.isArray(items) || items.length === 0) {
-        res.status(400).json({ success: false, message: 'Request body must be a non-empty array of product rows' });
-        return;
+      let items: any[];
+      if (req.file) {
+        items = await parseProductsExcelBuffer(req.file.buffer);
+      } else {
+        const bodyItems = Array.isArray(req.body) ? req.body : req.body.items || req.body.rows;
+        if (!Array.isArray(bodyItems) || bodyItems.length === 0) {
+          throw new BadRequestError('Please upload an Excel (.xlsx) file or provide a non-empty array of product rows.');
+        }
+        items = bodyItems;
       }
       const result = await productService.bulkImport(items);
       sendSuccess(res, result, result.message);
@@ -95,8 +120,16 @@ export class ProductController {
 
   async getBulkTemplate(_req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const template = productService.getBulkTemplate();
-      sendSuccess(res, template);
+      const workbookBuffer = await productService.getBulkTemplateWorkbook();
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="products_bulk_import_template.xlsx"'
+      );
+      res.status(200).send(workbookBuffer);
     } catch (error) {
       next(error);
     }

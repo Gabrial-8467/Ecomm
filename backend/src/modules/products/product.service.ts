@@ -3,6 +3,31 @@ import { CreateProductInput, UpdateProductInput, ProductQueryFilter } from './pr
 import { NotFoundError, ConflictError } from '../../utils/errors.js';
 import { prisma } from '../../config/database.js';
 import { backInStockService } from '../back-in-stock/back-in-stock.service.js';
+import { BulkProductRow, buildBulkTemplateWorkbook } from './product-excel.js';
+
+function parseBulkRowFields(row: any) {
+  const name = String(row.name || '').trim();
+  const sku = String(row.sku || '').trim().toUpperCase();
+  const rawPrice = row.price !== undefined && row.price !== null ? String(row.price).replace(/,/g, '').trim() : '';
+  const price = rawPrice === '' ? NaN : Number(rawPrice);
+
+  const rawCompareAt =
+    row.compareAtPrice !== undefined && row.compareAtPrice !== null
+      ? String(row.compareAtPrice).replace(/,/g, '').trim()
+      : '';
+  const compareAtPrice = rawCompareAt !== '' && !isNaN(Number(rawCompareAt)) ? Number(rawCompareAt) : null;
+
+  const rawStock = row.stock !== undefined && row.stock !== null ? String(row.stock).replace(/,/g, '').trim() : '';
+  const hasStock = rawStock !== '' && !isNaN(Number(rawStock));
+  const stock = hasStock ? Math.max(0, Math.round(Number(rawStock))) : null;
+
+  let error: string | null = null;
+  if (!name) error = 'Product name is required';
+  else if (!sku) error = 'Product SKU is required';
+  else if (isNaN(price) || price <= 0) error = 'Valid positive price is required';
+
+  return { name, sku, price, compareAtPrice, hasStock, stock, error };
+}
 
 export class ProductService {
   private productRepo = new ProductRepository();
@@ -82,6 +107,47 @@ export class ProductService {
     return this.productRepo.softDelete(id);
   }
 
+  async previewBulkImport(rows: BulkProductRow[]) {
+    const parsedRows = rows.map((row, idx) => ({
+      rowNumber: row.rowNumber ?? idx + 2,
+      raw: row,
+      parsed: parseBulkRowFields(row),
+    }));
+
+    const skus = Array.from(
+      new Set(parsedRows.map((entry) => entry.parsed.sku).filter((s) => s.length > 0))
+    );
+
+    const existingVariants =
+      skus.length > 0
+        ? await prisma.productVariant.findMany({
+            where: { sku: { in: skus } },
+            select: { sku: true },
+          })
+        : [];
+    const existingSkuSet = new Set(existingVariants.map((v) => v.sku.toUpperCase()));
+
+    const previewRows = parsedRows.map(({ rowNumber, raw, parsed }) => ({
+      rowNumber,
+      name: parsed.name,
+      sku: parsed.sku,
+      category: (raw.categoryName || raw.categorySlug || 'living-room').trim(),
+      price: isNaN(parsed.price) ? 0 : parsed.price,
+      stock: parsed.stock,
+      action: parsed.sku && existingSkuSet.has(parsed.sku) ? ('update' as const) : ('create' as const),
+      valid: !parsed.error,
+      error: parsed.error,
+    }));
+
+    const validCount = previewRows.filter((r) => r.valid).length;
+    return {
+      rows: previewRows,
+      totalRows: previewRows.length,
+      validCount,
+      invalidCount: previewRows.length - validCount,
+    };
+  }
+
   async bulkImport(rows: any[]) {
     let createdCount = 0;
     let updatedCount = 0;
@@ -93,13 +159,9 @@ export class ProductService {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       try {
-        const name = (row.name || '').trim();
-        const sku = (row.sku || '').trim().toUpperCase();
-        const price = Number(row.price);
+        const { name, sku, price, compareAtPrice, hasStock, stock, error } = parseBulkRowFields(row);
 
-        if (!name) throw new Error('Product name is required');
-        if (!sku) throw new Error('Product SKU is required');
-        if (isNaN(price) || price <= 0) throw new Error('Valid price is required');
+        if (error) throw new Error(error);
 
         const existingVariant = await prisma.productVariant.findUnique({
           where: { sku },
@@ -110,17 +172,17 @@ export class ProductService {
           // Update existing variant
           const updateData: any = {
             price,
-            compareAtPrice: row.compareAtPrice ? Number(row.compareAtPrice) : null,
+            compareAtPrice,
           };
-          if (row.variantName) updateData.name = row.variantName;
+          if (row.variantName) updateData.name = String(row.variantName).trim();
 
           await prisma.productVariant.update({
             where: { id: existingVariant.id },
             data: updateData,
           });
 
-          if (row.stock !== undefined && row.stock !== null && !isNaN(Number(row.stock))) {
-            const newStock = Math.max(0, Number(row.stock));
+          if (hasStock && stock !== null) {
+            const newStock = stock;
             const prevStock = existingVariant.inventory?.availableQuantity ?? 0;
             const delta = newStock - prevStock;
 
@@ -144,7 +206,7 @@ export class ProductService {
                   variantId: existingVariant.id,
                   type: delta > 0 ? 'RESTOCK' : 'ADJUSTMENT',
                   quantity: Math.abs(delta),
-                  reason: 'Bulk CSV catalog import update',
+                  reason: 'Bulk Excel catalog import update',
                 },
               });
             }
@@ -157,15 +219,16 @@ export class ProductService {
           updatedCount++;
         } else {
           // Create new product & variant
-          const catLookup = (row.categorySlug || row.categoryName || 'living-room').toLowerCase().trim();
+          const catRaw = String(row.categorySlug || row.categoryName || 'living-room').trim();
+          const catLookup = catRaw.toLowerCase();
           let category = categories.find(
             (c) => c.slug === catLookup || c.name.toLowerCase() === catLookup
           );
           if (!category) {
             category = await prisma.category.create({
               data: {
-                name: row.categoryName || row.categorySlug || 'Living Room',
-                slug: this.slugify(row.categorySlug || row.categoryName || 'living-room'),
+                name: String(row.categoryName || row.categorySlug || 'Living Room').trim(),
+                slug: this.slugify(catRaw || 'living-room'),
               },
             });
             categories.push(category);
@@ -173,15 +236,16 @@ export class ProductService {
 
           let brandId: string | null = null;
           if (row.brandSlug || row.brandName) {
-            const brandLookup = (row.brandSlug || row.brandName || '').toLowerCase().trim();
+            const brandRaw = String(row.brandSlug || row.brandName || '').trim();
+            const brandLookup = brandRaw.toLowerCase();
             let brand = brands.find(
               (b) => b.slug === brandLookup || b.name.toLowerCase() === brandLookup
             );
             if (!brand) {
               brand = await prisma.brand.create({
                 data: {
-                  name: row.brandName || row.brandSlug,
-                  slug: this.slugify(row.brandSlug || row.brandName),
+                  name: String(row.brandName || row.brandSlug).trim(),
+                  slug: this.slugify(brandRaw),
                 },
               });
               brands.push(brand);
@@ -195,8 +259,7 @@ export class ProductService {
             slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
           }
 
-          const stock =
-            row.stock !== undefined && !isNaN(Number(row.stock)) ? Math.max(0, Number(row.stock)) : 5;
+          const initialStock = hasStock && stock !== null ? stock : 5;
 
           const created = await prisma.product.create({
             data: {
@@ -208,13 +271,13 @@ export class ProductService {
               status: 'ACTIVE',
               variants: {
                 create: {
-                  name: row.variantName || 'Standard Edition',
+                  name: row.variantName ? String(row.variantName).trim() : 'Standard Edition',
                   sku,
                   price,
-                  compareAtPrice: row.compareAtPrice ? Number(row.compareAtPrice) : null,
+                  compareAtPrice,
                   inventory: {
                     create: {
-                      availableQuantity: stock,
+                      availableQuantity: initialStock,
                       lowStockThreshold: 3,
                     },
                   },
@@ -223,7 +286,7 @@ export class ProductService {
               ...(row.imageUrl && {
                 images: {
                   create: {
-                    url: row.imageUrl,
+                    url: String(row.imageUrl).trim(),
                     isPrimary: true,
                     sortOrder: 0,
                   },
@@ -235,11 +298,11 @@ export class ProductService {
           if (row.material || row.finish || row.dimensions) {
             const specs: { name: string; value: string; groupName: string }[] = [];
             if (row.material)
-              specs.push({ name: 'Material', value: row.material, groupName: 'Materials & Craft' });
+              specs.push({ name: 'Material', value: String(row.material).trim(), groupName: 'Materials & Craft' });
             if (row.finish)
-              specs.push({ name: 'Finish', value: row.finish, groupName: 'Materials & Craft' });
+              specs.push({ name: 'Finish', value: String(row.finish).trim(), groupName: 'Materials & Craft' });
             if (row.dimensions)
-              specs.push({ name: 'Dimensions', value: row.dimensions, groupName: 'Dimensions & Weight' });
+              specs.push({ name: 'Dimensions', value: String(row.dimensions).trim(), groupName: 'Dimensions & Weight' });
 
             for (const sp of specs) {
               await prisma.productSpecification.create({
@@ -257,7 +320,7 @@ export class ProductService {
         }
       } catch (err: any) {
         errors.push({
-          row: i + 1,
+          row: row.rowNumber ?? i + 1,
           sku: row.sku,
           error: err.message || 'Failed to process row',
         });
@@ -272,6 +335,20 @@ export class ProductService {
       failedCount: errors.length,
       errors,
     };
+  }
+
+  async getBulkTemplateWorkbook(): Promise<Buffer> {
+    const [categories, brands] = await Promise.all([
+      prisma.category.findMany({
+        select: { name: true, slug: true },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.brand.findMany({
+        select: { name: true, slug: true },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
+    return buildBulkTemplateWorkbook(this.getBulkTemplate(), categories, brands);
   }
 
   getBulkTemplate() {
