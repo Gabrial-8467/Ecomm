@@ -8,6 +8,7 @@ import { adminRouter, storefrontRouter } from './routes/index.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { requestLogger } from './middleware/request-logger.js';
 import { NotFoundError } from './utils/errors.js';
+import { sitemapRoutes } from './modules/seo/sitemap.routes.js';
 
 const app: Express = express();
 
@@ -75,6 +76,7 @@ app.get('/health', (_req: Request, res: Response) => {
 });
 
 // Isolated API namespaces — no endpoint is shared between the two clients.
+app.use('/sitemap.xml', sitemapRoutes);
 app.use('/api/admin/v1', adminRouter);
 app.use('/api/storefront/v1', storefrontRouter);
 

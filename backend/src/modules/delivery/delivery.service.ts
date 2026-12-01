@@ -9,10 +9,14 @@ export class DeliveryService {
     return this.deliveryRepo.findAllZones(includeInactive);
   }
 
-  async validatePincode(pincode: string): Promise<PincodeValidationResult> {
+  async validatePincode(
+    pincode: string,
+    context?: { city?: string; state?: string; source?: 'CHECK' | 'CHECKOUT' }
+  ): Promise<PincodeValidationResult> {
     const zone = await this.deliveryRepo.findZoneByPincode(pincode);
 
     if (!zone) {
+      await this.recordUnserviceableDemand({ pincode, ...context });
       return {
         serviceable: false,
         message: 'Sorry, we currently do not deliver to this pincode.',
@@ -33,8 +37,37 @@ export class DeliveryService {
     };
   }
 
+  async recordUnserviceableDemand(input: {
+    pincode: string;
+    city?: string;
+    state?: string;
+    source?: 'CHECK' | 'CHECKOUT';
+  }) {
+    try {
+      await this.deliveryRepo.recordUnserviceableDemand(input);
+    } catch (error) {
+      console.error('Failed to record unserviceable pincode demand:', error);
+    }
+  }
+
+  async getUnserviceableDemands(filters: { page?: number; limit?: number; search?: string }) {
+    return this.deliveryRepo.findUnserviceableDemands(filters);
+  }
+
+  async dismissUnserviceableDemand(id: string) {
+    const existing = await this.deliveryRepo.findDemandById(id);
+    if (!existing) {
+      throw new NotFoundError('Unserviceable pincode entry not found');
+    }
+    return this.deliveryRepo.deleteDemandById(id);
+  }
+
   async createZone(input: CreateDeliveryZoneInput) {
-    return this.deliveryRepo.create(input);
+    const created = await this.deliveryRepo.create(input);
+    if (created.isActive && created.pincodes.length > 0) {
+      await this.deliveryRepo.clearDemandByPincodes(created.pincodes);
+    }
+    return created;
   }
 
   async updateZone(id: string, input: UpdateDeliveryZoneInput) {
@@ -42,7 +75,11 @@ export class DeliveryService {
     if (!zone) {
       throw new NotFoundError('Delivery zone not found');
     }
-    return this.deliveryRepo.update(id, input);
+    const updated = await this.deliveryRepo.update(id, input);
+    if (updated.isActive && updated.pincodes.length > 0) {
+      await this.deliveryRepo.clearDemandByPincodes(updated.pincodes);
+    }
+    return updated;
   }
 
   async deleteZone(id: string) {

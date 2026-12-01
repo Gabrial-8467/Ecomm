@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { Product } from '../../types/index.js';
 import { Pagination, PaginationMeta, getSerialNumber } from '../../components/common/Pagination.js';
+import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
 import {
   Plus,
   Search,
@@ -71,6 +72,8 @@ export const ProductsListPage: React.FC = () => {
   const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
   const [selectedFileName, setSelectedFileName] = useState('');
   const [isImporting, setIsImporting] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isDeactivating, setIsDeactivating] = useState(false);
 
   useEffect(() => {
     fetchProducts(1);
@@ -103,14 +106,22 @@ export const ProductsListPage: React.FC = () => {
     fetchProducts(1);
   };
 
-  const handleDeactivate = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to deactivate ${name}?`)) return;
+  const handleDeactivate = (id: string, name: string) => {
+    setDeactivateTarget({ id, name });
+  };
+
+  const confirmDeactivate = async () => {
+    if (!deactivateTarget) return;
+    setIsDeactivating(true);
     try {
-      await api.delete(`/products/${id}`);
+      await api.delete(`/products/${deactivateTarget.id}`);
       toast.success('Product deactivated');
+      setDeactivateTarget(null);
       fetchProducts(pagination.page);
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Failed to deactivate product');
+    } finally {
+      setIsDeactivating(false);
     }
   };
 
@@ -612,6 +623,18 @@ export const ProductsListPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deactivateTarget)}
+        title="Deactivate Product?"
+        description="This will hide the product from the active storefront catalog."
+        targetLabel={deactivateTarget?.name}
+        confirmLabel="Deactivate"
+        tone="warning"
+        isConfirming={isDeactivating}
+        onConfirm={confirmDeactivate}
+        onCancel={() => setDeactivateTarget(null)}
+      />
     </div>
   );
 };

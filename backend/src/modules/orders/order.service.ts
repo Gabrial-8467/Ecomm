@@ -6,9 +6,11 @@ import { generateOrderNumber } from '../../utils/order-number.js';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
 import { backInStockService } from '../back-in-stock/back-in-stock.service.js';
 import { emailService } from '../notifications/email.service.js';
+import { DeliveryService } from '../delivery/delivery.service.js';
 
 export class OrderService {
   private orderRepo = new OrderRepository();
+  private deliveryService = new DeliveryService();
 
   // Valid state machine transitions
   private static readonly VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -58,6 +60,12 @@ export class OrderService {
       });
 
       if (!deliveryZone) {
+        await this.deliveryService.recordUnserviceableDemand({
+          pincode: address!.pincode,
+          city: address!.city,
+          state: address!.state,
+          source: 'CHECKOUT',
+        });
         throw new BadRequestError(`Delivery is not available to pincode ${address!.pincode}`);
       }
     }

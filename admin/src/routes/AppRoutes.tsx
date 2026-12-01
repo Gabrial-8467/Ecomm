@@ -16,11 +16,33 @@ import { CustomersPage } from '../pages/customers/CustomersPage.js';
 import { CategoriesBrandsPage } from '../pages/categories/CategoriesBrandsPage.js';
 import { BannersPage } from '../pages/banners/BannersPage.js';
 import { ReviewsPage } from '../pages/reviews/ReviewsPage.js';
+import { useAdminAuthStore } from '../store/authStore.js';
+
+/**
+ * Redirects already-authenticated admin/staff users away from the admin login page.
+ */
+const AdminGuestOnlyRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const { isAuthenticated, isLoading, user } = useAdminAuthStore();
+
+  if (isLoading && isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-amber-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated && (user?.role === 'ADMIN' || user?.role === 'STAFF')) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
+};
 
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<AdminGuestOnlyRoute><LoginPage /></AdminGuestOnlyRoute>} />
 
       <Route element={<AdminLayout />}>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />

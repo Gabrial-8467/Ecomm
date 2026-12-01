@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { useWishlistStore } from '../../store/wishlistStore.js';
 import { useCartStore } from '../../store/cartStore.js';
 import { Heart, ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
@@ -38,6 +39,10 @@ export const WishlistPage: React.FC = () => {
   if (items.length === 0) {
     return (
       <div className="max-w-xl mx-auto px-4 py-24 text-center space-y-6">
+        <Helmet>
+          <title>Wishlist | Grand Living</title>
+          <meta name="robots" content="noindex" />
+        </Helmet>
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto border border-neutral-200 bg-neutral-100 text-neutral-400">
           <Heart className="w-7 h-7 stroke-[1.5]" />
         </div>
@@ -61,6 +66,10 @@ export const WishlistPage: React.FC = () => {
 
   return (
     <div className="max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-10 sm:py-16 space-y-10">
+      <Helmet>
+        <title>{`Wishlist (${items.length}) | Grand Living`}</title>
+        <meta name="robots" content="noindex" />
+      </Helmet>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-6 border-b border-neutral-200">
         <div>

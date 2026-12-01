@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
 import { HomePage } from '../pages/home/HomePage.js';
 import { ProductsPage } from '../pages/products/ProductsPage.js';
 import { ProductDetailPage } from '../pages/products/ProductDetailPage.js';
@@ -14,6 +14,30 @@ import { RegisterPage } from '../pages/auth/RegisterPage.js';
 import { LegalPage } from '../pages/legal/LegalPage.js';
 import { ComparePage } from '../pages/products/ComparePage.js';
 import { NotFoundPage } from '../pages/NotFoundPage.js';
+import { useAuthStore } from '../store/authStore.js';
+import { getSafeRedirect } from '../utils/redirect.js';
+
+/**
+ * Prevents authenticated customer sessions from viewing guest-only auth pages.
+ */
+const GuestOnlyRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const { isAuthenticated, isLoading, user } = useAuthStore();
+  const [searchParams] = useSearchParams();
+
+  if (isLoading && isAuthenticated) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="w-7 h-7 border-2 border-neutral-900 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated && user && user.role !== 'ADMIN' && user.role !== 'STAFF') {
+    return <Navigate to={getSafeRedirect(searchParams.get('redirect'))} replace />;
+  }
+
+  return children;
+};
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -28,8 +52,8 @@ export const AppRoutes: React.FC = () => {
       <Route path="/account" element={<AccountPage />} />
       <Route path="/orders/:orderNumber" element={<OrderSuccessPage />} />
       <Route path="/orders" element={<MyOrdersPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/login" element={<GuestOnlyRoute><LoginPage /></GuestOnlyRoute>} />
+      <Route path="/register" element={<GuestOnlyRoute><RegisterPage /></GuestOnlyRoute>} />
       <Route path="/privacy" element={<LegalPage />} />
       <Route path="/terms" element={<LegalPage />} />
       <Route path="/shipping-returns" element={<LegalPage />} />

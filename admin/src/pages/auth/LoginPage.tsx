@@ -29,9 +29,9 @@ export const LoginPage: React.FC = () => {
         return;
       }
 
-      setUser(user, accessToken);
       toast.success(`Welcome, ${user.name}!`);
-      navigate('/dashboard');
+      setUser(user, accessToken);
+      navigate('/dashboard', { replace: true });
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Authentication failed');
     } finally {

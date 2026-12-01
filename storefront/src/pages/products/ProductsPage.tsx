@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { api } from '../../services/api/client.js';
 import { Product, Category, Brand } from '../../types/index.js';
 import { ProductCard } from '../../components/product/ProductCard.js';
@@ -81,8 +82,33 @@ export const ProductsPage: React.FC = () => {
     setSearchParams(new URLSearchParams());
   };
 
+  const activeCategoryName = categoryParam
+    ? categories.find((c) => c.slug === categoryParam)?.name || categoryParam
+    : undefined;
+  const activeBrandName = brandParam
+    ? brands.find((b) => b.slug === brandParam)?.name || brandParam
+    : undefined;
+  const pageTitle = searchParam
+    ? `Search: "${searchParam}" | Grand Living Catalogue`
+    : activeCategoryName
+    ? `${activeCategoryName} | Grand Living Showroom`
+    : activeBrandName
+    ? `${activeBrandName} | Grand Living Showroom`
+    : 'Shop Furniture & Electronics | Grand Living Catalogue';
+  const pageDescription =
+    'Browse handcrafted furniture, sofas, wardrobes, and certified home appliances at Grand Living Mohali with Cash on Delivery.';
+
   return (
     <div className="max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 sm:py-12">
+      <Helmet>
+        <title>{pageTitle}</title>
+        <meta name="description" content={pageDescription} />
+        <meta property="og:title" content={pageTitle} />
+        <meta property="og:description" content={pageDescription} />
+        <meta property="og:type" content="website" />
+        <meta name="twitter:card" content="summary" />
+      </Helmet>
+
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 mb-8 border-b border-neutral-200/60 gap-4">
         <div>

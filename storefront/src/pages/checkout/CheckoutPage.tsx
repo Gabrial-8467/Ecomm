@@ -81,7 +81,10 @@ export const CheckoutPage: React.FC = () => {
         const defaultAddr = data.find((a) => a.isDefault) || data[0];
         if (defaultAddr) {
           setSelectedAddressId(defaultAddr.id);
-          checkDeliveryPincode(defaultAddr.pincode);
+          checkDeliveryPincode(defaultAddr.pincode, {
+            city: defaultAddr.city,
+            state: defaultAddr.state,
+          });
         }
       }
     } catch (err) {
@@ -91,9 +94,16 @@ export const CheckoutPage: React.FC = () => {
     }
   }
 
-  async function checkDeliveryPincode(pin: string) {
+  async function checkDeliveryPincode(pin: string, location?: { city?: string; state?: string }) {
     try {
-      const response = await api.get(`/delivery/check-pincode?pincode=${pin}`);
+      const params: Record<string, string> = {
+        pincode: pin,
+        source: 'CHECKOUT',
+      };
+      if (location?.city) params.city = location.city;
+      if (location?.state) params.state = location.state;
+
+      const response = await api.get('/delivery/check-pincode', { params });
       setDeliveryInfo(response.data?.data);
     } catch {
       setDeliveryInfo({ serviceable: false, message: 'Could not verify delivery zone' });
@@ -102,7 +112,7 @@ export const CheckoutPage: React.FC = () => {
 
   const handleSelectAddress = (addr: Address) => {
     setSelectedAddressId(addr.id);
-    checkDeliveryPincode(addr.pincode);
+    checkDeliveryPincode(addr.pincode, { city: addr.city, state: addr.state });
   };
 
   const handleOpenAddAddress = () => {
@@ -151,7 +161,7 @@ export const CheckoutPage: React.FC = () => {
         const updated = response.data?.data;
         setAddresses((prev) => prev.map((a) => (a.id === editingAddressId ? updated : a)));
         if (selectedAddressId === editingAddressId) {
-          checkDeliveryPincode(updated.pincode);
+          checkDeliveryPincode(updated.pincode, { city: updated.city, state: updated.state });
         }
         toast.success('Address updated successfully');
       } else {
@@ -162,7 +172,7 @@ export const CheckoutPage: React.FC = () => {
         const created = response.data?.data;
         setAddresses((prev) => [...prev, created]);
         setSelectedAddressId(created.id);
-        checkDeliveryPincode(created.pincode);
+        checkDeliveryPincode(created.pincode, { city: created.city, state: created.state });
         toast.success('Address saved successfully');
       }
       setIsAddingAddress(false);

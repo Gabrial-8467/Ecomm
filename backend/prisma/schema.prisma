@@ -84,6 +84,7 @@ model User {
   sessions     UserSession[]
   reviews      Review[]
   auditLogs    AdminAuditLog[]
+  wishlistItems WishlistItem[]
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -184,6 +185,7 @@ model Product {
   reviews        Review[]
   orderItems     OrderItem[]
   backInStockSubscriptions BackInStockSubscription[]
+  wishlistItems  WishlistItem[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -517,4 +519,33 @@ model BackInStockSubscription {
   @@index([productId, status])
   @@index([variantId, status])
   @@index([email, status])
+}
+
+model UnserviceablePincodeDemand {
+  id              String   @id @default(cuid())
+  pincode         String   @unique
+  city            String?
+  state           String?
+  requestCount    Int      @default(1)
+  checkCount      Int      @default(0)
+  checkoutCount   Int      @default(0)
+  lastRequestedAt DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([requestCount, lastRequestedAt])
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+  @@index([userId, createdAt])
 }

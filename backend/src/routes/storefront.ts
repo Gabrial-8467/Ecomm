@@ -13,6 +13,8 @@ import { storefrontBannerRoutes } from '../modules/banners/banner.routes.js';
 import { storefrontUploadRouter } from '../modules/upload/upload.routes.js';
 import { cartRoutes } from '../modules/cart/cart.routes.js';
 import { addressRoutes } from '../modules/addresses/address.routes.js';
+import { wishlistRoutes } from '../modules/wishlist/wishlist.routes.js';
+import { sitemapRoutes } from '../modules/seo/sitemap.routes.js';
 
 const storefrontRouter = Router();
 
@@ -31,5 +33,7 @@ storefrontRouter.use('/coupons', storefrontCouponRoutes);
 storefrontRouter.use('/reviews', storefrontReviewRoutes);
 storefrontRouter.use('/banners', storefrontBannerRoutes);
 storefrontRouter.use('/upload', storefrontUploadRouter);
+storefrontRouter.use('/wishlist', wishlistRoutes);
+storefrontRouter.use('/sitemap.xml', sitemapRoutes);
 
 export { storefrontRouter };

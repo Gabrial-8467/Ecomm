@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { useAuthStore } from '../../store/authStore.js';
+import { getSafeRedirect } from '../../utils/redirect.js';
 import { toast } from 'sonner';
 import { Eye, EyeOff } from 'lucide-react';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirect = searchParams.get('redirect') || '/';
+  const redirect = getSafeRedirect(searchParams.get('redirect'));
   const { setUser } = useAuthStore();
 
   const [name, setName] = useState('');
@@ -35,9 +36,9 @@ export const RegisterPage: React.FC = () => {
       });
 
       const { user, accessToken } = response.data?.data;
-      setUser(user, accessToken);
       toast.success('Account created successfully!');
-      navigate(redirect);
+      setUser(user, accessToken);
+      navigate(redirect, { replace: true });
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Registration failed');
     } finally {

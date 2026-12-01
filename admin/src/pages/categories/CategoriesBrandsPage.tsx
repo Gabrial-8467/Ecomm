@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { Category, Brand } from '../../types/index.js';
 import { Pagination, paginateItems, getSerialNumber } from '../../components/common/Pagination.js';
+import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
 import {
   Layers,
   Award,
@@ -20,6 +21,12 @@ export const CategoriesBrandsPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    type: 'category' | 'brand';
+    id: string;
+    name: string;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [categoryPage, setCategoryPage] = useState(1);
   const [categoryPageSize, setCategoryPageSize] = useState(10);
   const [brandPage, setBrandPage] = useState(1);
@@ -147,15 +154,8 @@ export const CategoriesBrandsPage: React.FC = () => {
     }
   };
 
-  const handleDeleteCategory = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete category "${name}"?`)) return;
-    try {
-      await api.delete(`/categories/${id}`);
-      toast.success(`Deleted category "${name}"`);
-      loadData();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error?.message || 'Failed to delete category');
-    }
+  const handleDeleteCategory = (id: string, name: string) => {
+    setDeleteTarget({ type: 'category', id, name });
   };
 
   // Brand handlers
@@ -232,14 +232,28 @@ export const CategoriesBrandsPage: React.FC = () => {
     }
   };
 
-  const handleDeleteBrand = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete brand "${name}"?`)) return;
+  const handleDeleteBrand = (id: string, name: string) => {
+    setDeleteTarget({ type: 'brand', id, name });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
     try {
-      await api.delete(`/brands/${id}`);
-      toast.success(`Deleted brand "${name}"`);
+      const endpoint =
+        deleteTarget.type === 'category'
+          ? `/categories/${deleteTarget.id}`
+          : `/brands/${deleteTarget.id}`;
+      await api.delete(endpoint);
+      toast.success(`Deleted ${deleteTarget.type} "${deleteTarget.name}"`);
+      setDeleteTarget(null);
       loadData();
     } catch (err: any) {
-      toast.error(err.response?.data?.error?.message || 'Failed to delete brand');
+      toast.error(
+        err.response?.data?.error?.message || `Failed to delete ${deleteTarget.type}`
+      );
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -789,6 +803,17 @@ export const CategoriesBrandsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={deleteTarget?.type === 'category' ? 'Delete Category?' : 'Delete Brand?'}
+        description={`Are you sure you want to delete this ${deleteTarget?.type ?? 'item'}? This action cannot be undone.`}
+        targetLabel={deleteTarget?.name}
+        confirmLabel={deleteTarget?.type === 'category' ? 'Delete Category' : 'Delete Brand'}
+        isConfirming={isDeleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

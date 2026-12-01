@@ -10,6 +10,7 @@ import { CompareFloatingBar } from './components/product/CompareFloatingBar.js';
 import { AppRoutes } from './routes/AppRoutes.js';
 import { useAuthStore } from './store/authStore.js';
 import { useCartStore } from './store/cartStore.js';
+import { useWishlistStore } from './store/wishlistStore.js';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,6 +24,7 @@ const queryClient = new QueryClient({
 export const App: React.FC = () => {
   const { checkAuth, isAuthenticated } = useAuthStore();
   const { fetchCart } = useCartStore();
+  const { fetchWishlist } = useWishlistStore();
 
   useEffect(() => {
     checkAuth();
@@ -30,6 +32,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     fetchCart();
+    fetchWishlist();
   }, [isAuthenticated]);
 
   return (

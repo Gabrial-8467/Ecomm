@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { Coupon } from '../../types/index.js';
 import { Pagination, paginateItems } from '../../components/common/Pagination.js';
+import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
 import { TicketPercent, Plus, Trash2, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -12,6 +13,8 @@ export const CouponsPage: React.FC = () => {
   const [pageSize, setPageSize] = useState(9);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; code: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Form State
   const [code, setCode] = useState('');
@@ -115,14 +118,22 @@ export const CouponsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string, couponCode: string) => {
-    if (!confirm(`Delete coupon ${couponCode}?`)) return;
+  const handleDelete = (id: string, couponCode: string) => {
+    setDeleteTarget({ id, code: couponCode });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
     try {
-      await api.delete(`/coupons/${id}`);
+      await api.delete(`/coupons/${deleteTarget.id}`);
       toast.success('Coupon removed');
+      setDeleteTarget(null);
       fetchCoupons();
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Failed to delete coupon');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -391,6 +402,17 @@ export const CouponsPage: React.FC = () => {
           />
         );
       })()}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Promo Coupon?"
+        description="Customers will no longer be able to apply this coupon code at checkout."
+        targetLabel={deleteTarget?.code}
+        confirmLabel="Delete Coupon"
+        isConfirming={isDeleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

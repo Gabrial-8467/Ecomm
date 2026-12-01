@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { useAuthStore } from '../../store/authStore.js';
+import { getSafeRedirect } from '../../utils/redirect.js';
 import { toast } from 'sonner';
 import { Eye, EyeOff } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const redirect = searchParams.get('redirect') || '/';
+  const redirect = getSafeRedirect(searchParams.get('redirect'));
   const { setUser } = useAuthStore();
 
   const [identifier, setIdentifier] = useState('');
@@ -101,9 +102,9 @@ export const LoginPage: React.FC = () => {
         toast.error('Store administrators and staff must log in via the Admin portal.');
         return;
       }
-      setUser(user, accessToken);
       toast.success(`Welcome back, ${user.name}!`);
-      navigate(redirect);
+      setUser(user, accessToken);
+      navigate(redirect, { replace: true });
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Login failed. Please check credentials.');
     } finally {

@@ -1,10 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { ArrowLeft, ShoppingBag } from 'lucide-react';
 
 export const NotFoundPage: React.FC = () => {
   return (
     <div className="max-w-xl mx-auto px-4 sm:px-6 py-20 sm:py-28 text-center">
+      <Helmet>
+        <title>Page Not Found | Grand Living</title>
+        <meta name="robots" content="noindex" />
+      </Helmet>
       <span className="text-[11px] font-semibold tracking-widest uppercase text-neutral-400">
         Error 404
       </span>

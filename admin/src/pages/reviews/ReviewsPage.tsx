@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { Pagination, PaginationMeta } from '../../components/common/Pagination.js';
+import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
 import { Star, CheckCircle2, EyeOff, Trash2, Search, Loader2, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -29,6 +30,7 @@ export const ReviewsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved'>('all');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminReview | null>(null);
 
   const loadReviews = async (page = 1, limit = pagination.limit) => {
     setIsLoading(true);
@@ -68,16 +70,19 @@ export const ReviewsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (review: AdminReview) => {
-    if (!window.confirm(`Delete review by ${review.user.name} for "${review.product.name}"?`)) {
-      return;
-    }
+  const handleDelete = (review: AdminReview) => {
+    setDeleteTarget(review);
+  };
 
-    setBusyId(review.id);
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    setBusyId(deleteTarget.id);
     try {
-      await api.delete(`/reviews/${review.id}`);
-      setReviews((prev) => prev.filter((item) => item.id !== review.id));
+      await api.delete(`/reviews/${deleteTarget.id}`);
+      setReviews((prev) => prev.filter((item) => item.id !== deleteTarget.id));
       setPagination((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }));
+      setDeleteTarget(null);
       toast.success('Review deleted');
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Failed to delete review');
@@ -251,6 +256,19 @@ export const ReviewsPage: React.FC = () => {
           itemLabel="reviews"
         />
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Customer Review?"
+        description="This review will be permanently removed from the product page and moderation queue."
+        targetLabel={
+          deleteTarget ? `${deleteTarget.user.name} — "${deleteTarget.product.name}"` : undefined
+        }
+        confirmLabel="Delete Review"
+        isConfirming={Boolean(deleteTarget && busyId === deleteTarget.id)}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

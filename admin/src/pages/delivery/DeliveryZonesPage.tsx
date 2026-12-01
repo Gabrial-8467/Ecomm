@@ -1,17 +1,58 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { DeliveryZone } from '../../types/index.js';
-import { Pagination, paginateItems } from '../../components/common/Pagination.js';
-import { Plus, Trash2, MapPin, Edit2 } from 'lucide-react';
+import { useAdminAuthStore } from '../../store/authStore.js';
+import {
+  Pagination,
+  PaginationMeta,
+  paginateItems,
+  getSerialNumber,
+} from '../../components/common/Pagination.js';
+import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
+import { Plus, Trash2, MapPin, Edit2, TrendingUp, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 
+interface UnserviceablePincodeDemand {
+  id: string;
+  pincode: string;
+  city: string | null;
+  state: string | null;
+  requestCount: number;
+  checkCount: number;
+  checkoutCount: number;
+  lastRequestedAt: string;
+}
+
 export const DeliveryZonesPage: React.FC = () => {
+  const { user } = useAdminAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
+
   const [zones, setZones] = useState<DeliveryZone[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(9);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  // Expansion Demand State
+  const [demands, setDemands] = useState<UnserviceablePincodeDemand[]>([]);
+  const [demandsLoading, setDemandsLoading] = useState(true);
+  const [demandSearch, setDemandSearch] = useState('');
+  const [demandPagination, setDemandPagination] = useState<PaginationMeta>({
+    total: 0,
+    page: 1,
+    limit: 10,
+    totalPages: 1,
+  });
+  const [assignModalDemand, setAssignModalDemand] = useState<UnserviceablePincodeDemand | null>(null);
+  const [selectedZoneId, setSelectedZoneId] = useState('');
+  const [isAssigning, setIsAssigning] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { type: 'zone'; id: string; name: string }
+    | { type: 'demand'; id: string; pincode: string }
+    | null
+  >(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Form State
   const [name, setName] = useState('');
@@ -25,6 +66,7 @@ export const DeliveryZonesPage: React.FC = () => {
 
   useEffect(() => {
     fetchZones();
+    fetchDemands(1);
   }, []);
 
   async function fetchZones() {
@@ -36,6 +78,27 @@ export const DeliveryZonesPage: React.FC = () => {
       console.error('Failed to load delivery zones:', err);
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  async function fetchDemands(targetPage = 1, limit = demandPagination.limit, searchOverride?: string) {
+    setDemandsLoading(true);
+    try {
+      const effectiveSearch = searchOverride !== undefined ? searchOverride : demandSearch;
+      const params: Record<string, any> = { page: targetPage, limit };
+      if (effectiveSearch.trim()) params.search = effectiveSearch.trim();
+
+      const response = await api.get('/delivery/unserviceable-pincodes', { params });
+      setDemands(response.data?.data || []);
+      if (response.data?.pagination) {
+        setDemandPagination(response.data.pagination);
+      } else {
+        setDemandPagination((prev) => ({ ...prev, page: targetPage, limit }));
+      }
+    } catch (err) {
+      console.error('Failed to load unserviceable pincode demands:', err);
+    } finally {
+      setDemandsLoading(false);
     }
   }
 
@@ -105,6 +168,7 @@ export const DeliveryZonesPage: React.FC = () => {
 
       resetForm();
       fetchZones();
+      fetchDemands(1);
     } catch (err: any) {
       toast.error(
         err.response?.data?.error?.message ||
@@ -113,14 +177,79 @@ export const DeliveryZonesPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string, zoneName: string) => {
-    if (!confirm(`Delete delivery zone ${zoneName}?`)) return;
+  const openCreateFromDemand = (demand: UnserviceablePincodeDemand) => {
+    resetForm();
+    setPincodesInput(demand.pincode);
+    if (demand.city) setCity(demand.city);
+    if (demand.state) setState(demand.state);
+    setAssignModalDemand(null);
+    setIsFormOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenAddToZone = (demand: UnserviceablePincodeDemand) => {
+    if (zones.length === 0) {
+      openCreateFromDemand(demand);
+      return;
+    }
+    setSelectedZoneId(zones[0].id);
+    setAssignModalDemand(demand);
+  };
+
+  const handleAssignToExistingZone = async () => {
+    if (!assignModalDemand || !selectedZoneId) return;
+    const targetZone = zones.find((z) => z.id === selectedZoneId);
+    if (!targetZone) return;
+
+    setIsAssigning(true);
     try {
-      await api.delete(`/delivery/zones/${id}`);
-      toast.success('Delivery zone removed');
+      const nextPincodes = Array.from(new Set([...targetZone.pincodes, assignModalDemand.pincode]));
+      await api.put(`/delivery/zones/${targetZone.id}`, {
+        pincodes: nextPincodes,
+        isActive: true,
+      });
+      toast.success(`Added PIN ${assignModalDemand.pincode} to "${targetZone.name}"`);
+      setAssignModalDemand(null);
       fetchZones();
+      fetchDemands(1);
     } catch (err: any) {
-      toast.error(err.response?.data?.error?.message || 'Failed to delete zone');
+      toast.error(err.response?.data?.error?.message || 'Failed to add PIN code to zone');
+    } finally {
+      setIsAssigning(false);
+    }
+  };
+
+  const handleDismissDemand = (demand: UnserviceablePincodeDemand) => {
+    setDeleteTarget({ type: 'demand', id: demand.id, pincode: demand.pincode });
+  };
+
+  const handleDelete = (id: string, zoneName: string) => {
+    setDeleteTarget({ type: 'zone', id, name: zoneName });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      if (deleteTarget.type === 'demand') {
+        await api.delete(`/delivery/unserviceable-pincodes/${deleteTarget.id}`);
+        toast.success(`Removed PIN ${deleteTarget.pincode} from demand list`);
+        fetchDemands(demandPagination.page);
+      } else {
+        await api.delete(`/delivery/zones/${deleteTarget.id}`);
+        toast.success('Delivery zone removed');
+        fetchZones();
+      }
+      setDeleteTarget(null);
+    } catch (err: any) {
+      toast.error(
+        err.response?.data?.error?.message ||
+          (deleteTarget.type === 'demand'
+            ? 'Failed to dismiss entry'
+            : 'Failed to delete zone')
+      );
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -388,6 +517,258 @@ export const DeliveryZonesPage: React.FC = () => {
           />
         );
       })()}
+
+      {/* Expansion Demand: Unserviceable Pincode Requests */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-800">Expansion Demand (Outside Serviceable PIN Codes)</h2>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                  {demandPagination.total} {demandPagination.total === 1 ? 'pincode' : 'pincodes'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Tracks customer PIN code checks and checkout attempts outside active delivery zones
+              </p>
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              fetchDemands(1);
+            }}
+            className="relative w-full sm:w-72"
+          >
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search PIN, city, or state..."
+              value={demandSearch}
+              onChange={(e) => setDemandSearch(e.target.value)}
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-amber-600"
+            />
+          </form>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs text-slate-700">
+            <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
+              <tr>
+                <th className="py-3.5 px-4 w-16">Sr. No.</th>
+                <th className="py-3.5 px-6">PIN Code</th>
+                <th className="py-3.5 px-6">Location (if known)</th>
+                <th className="py-3.5 px-6">PIN Checks</th>
+                <th className="py-3.5 px-6">Checkout Attempts</th>
+                <th className="py-3.5 px-6">Total Demand</th>
+                <th className="py-3.5 px-6">Last Requested</th>
+                <th className="py-3.5 px-6 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 font-medium">
+              {demandsLoading ? (
+                <tr>
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                    <div className="inline-block w-5 h-5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin mb-2" />
+                    <p className="text-xs text-slate-500">Loading expansion demand...</p>
+                  </td>
+                </tr>
+              ) : demands.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                    <p className="text-sm font-semibold text-slate-600 mb-1">No outside PIN code demand recorded</p>
+                    <p className="text-xs text-slate-400">
+                      Unserviceable PIN code checks and checkout attempts will appear here automatically.
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                demands.map((d, idx) => (
+                  <tr key={d.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-3.5 px-4 font-mono text-slate-500 font-semibold">
+                      {getSerialNumber(demandPagination.page, demandPagination.limit, idx)}
+                    </td>
+                    <td className="py-3.5 px-6">
+                      <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
+                        {d.pincode}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-6 text-slate-600">
+                      {d.city || d.state ? (
+                        <span>{[d.city, d.state].filter(Boolean).join(', ')}</span>
+                      ) : (
+                        <span className="text-slate-400 italic">Not provided</span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-6 font-mono text-slate-700">{d.checkCount}</td>
+                    <td className="py-3.5 px-6 font-mono">
+                      <span className={d.checkoutCount > 0 ? 'font-bold text-amber-800' : 'text-slate-500'}>
+                        {d.checkoutCount}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-6">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
+                        {d.requestCount} {d.requestCount === 1 ? 'request' : 'requests'}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-6 text-slate-500 text-[11px]">
+                      {new Date(d.lastRequestedAt).toLocaleString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </td>
+                    <td className="py-3.5 px-6 text-right">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        {isAdmin && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAddToZone(d)}
+                              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add to Zone</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDismissDemand(d)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-transparent hover:border-rose-200 transition-colors"
+                              title="Dismiss"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <Pagination
+          page={demandPagination.page}
+          totalPages={demandPagination.totalPages}
+          totalItems={demandPagination.total}
+          pageSize={demandPagination.limit}
+          isLoading={demandsLoading}
+          onPageChange={(nextPage) => fetchDemands(nextPage)}
+          onPageSizeChange={(nextSize) => fetchDemands(1, nextSize)}
+          itemLabel="pincodes"
+        />
+      </div>
+
+      {/* Add Unserviceable Pincode to Delivery Zone Modal */}
+      {assignModalDemand && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          onClick={() => !isAssigning && setAssignModalDemand(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-5 border border-slate-200 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Expand Delivery to PIN {assignModalDemand.pincode}
+                </h3>
+                {(assignModalDemand.city || assignModalDemand.state) && (
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {[assignModalDemand.city, assignModalDemand.state].filter(Boolean).join(', ')}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={isAssigning}
+                onClick={() => setAssignModalDemand(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Add to Existing Delivery Zone
+              </label>
+              <select
+                value={selectedZoneId}
+                onChange={(e) => setSelectedZoneId(e.target.value)}
+                className="w-full text-xs px-3.5 py-2.5 bg-slate-50 border border-slate-300 text-slate-900 rounded-xl focus:outline-none focus:border-amber-600"
+              >
+                {zones.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {z.name} ({z.city}) — ₹{Number(z.deliveryCharge)} fee
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={isAssigning || !selectedZoneId}
+                onClick={handleAssignToExistingZone}
+                className="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors disabled:opacity-50"
+              >
+                {isAssigning ? 'Adding PIN Code...' : `Add ${assignModalDemand.pincode} to Selected Zone`}
+              </button>
+            </div>
+
+            <div className="relative py-1">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200" />
+              </div>
+              <div className="relative flex justify-center text-[11px] uppercase">
+                <span className="bg-white px-2 text-slate-400 font-semibold">or</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={isAssigning}
+              onClick={() => openCreateFromDemand(assignModalDemand)}
+              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors"
+            >
+              Create New Delivery Zone for {assignModalDemand.pincode}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={
+          deleteTarget?.type === 'demand'
+            ? 'Dismiss Expansion Demand?'
+            : 'Delete Delivery Zone?'
+        }
+        description={
+          deleteTarget?.type === 'demand'
+            ? 'Remove this unserviceable PIN code entry from the expansion demand list?'
+            : 'Are you sure you want to delete this delivery zone? Customers in its PIN codes will no longer be serviceable.'
+        }
+        targetLabel={
+          deleteTarget
+            ? deleteTarget.type === 'demand'
+              ? `PIN ${deleteTarget.pincode}`
+              : deleteTarget.name
+            : undefined
+        }
+        confirmLabel={deleteTarget?.type === 'demand' ? 'Dismiss Entry' : 'Delete Zone'}
+        isConfirming={isDeleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

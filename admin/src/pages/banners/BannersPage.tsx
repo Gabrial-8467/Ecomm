@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { Pagination, paginateItems, getSerialNumber } from '../../components/common/Pagination.js';
+import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
 import {
   Image as ImageIcon,
   Plus,
@@ -44,6 +45,8 @@ export const BannersPage: React.FC = () => {
   const [sortOrder, setSortOrder] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     loadBanners();
@@ -147,14 +150,22 @@ export const BannersPage: React.FC = () => {
     }
   };
 
-  const handleDeleteBanner = async (id: string, title: string) => {
-    if (!confirm(`Are you sure you want to delete banner "${title}"?`)) return;
+  const handleDeleteBanner = (id: string, title: string) => {
+    setDeleteTarget({ id, title });
+  };
+
+  const confirmDeleteBanner = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
     try {
-      await api.delete(`/banners/${id}`);
+      await api.delete(`/banners/${deleteTarget.id}`);
       toast.success('Banner deleted');
+      setDeleteTarget(null);
       loadBanners();
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Failed to delete banner');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -482,6 +493,17 @@ export const BannersPage: React.FC = () => {
       </div>
     </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Promotional Banner?"
+        description="This banner will be permanently removed from the storefront."
+        targetLabel={deleteTarget?.title}
+        confirmLabel="Delete Banner"
+        isConfirming={isDeleting}
+        onConfirm={confirmDeleteBanner}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

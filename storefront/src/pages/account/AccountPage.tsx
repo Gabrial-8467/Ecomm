@@ -19,6 +19,9 @@ import {
   Edit2,
   Eye,
   EyeOff,
+  AlertTriangle,
+  Loader2,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -28,6 +31,8 @@ export const AccountPage: React.FC = () => {
   const { items: wishlistItems } = useWishlistStore();
 
   const [activeTab, setActiveTab] = useState<'profile' | 'addresses' | 'security'>('profile');
+  const [deleteAddressId, setDeleteAddressId] = useState<string | null>(null);
+  const [isDeletingAddress, setIsDeletingAddress] = useState(false);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loadingAddresses, setLoadingAddresses] = useState(true);
   const [ordersCount, setOrdersCount] = useState<number | null>(null);
@@ -162,14 +167,22 @@ export const AccountPage: React.FC = () => {
     }
   };
 
-  const handleDeleteAddress = async (addressId: string) => {
-    if (!confirm('Are you sure you want to remove this delivery address?')) return;
+  const handleDeleteAddress = (addressId: string) => {
+    setDeleteAddressId(addressId);
+  };
+
+  const confirmDeleteAddress = async () => {
+    if (!deleteAddressId) return;
+    setIsDeletingAddress(true);
     try {
-      await api.delete(`/addresses/${addressId}`);
+      await api.delete(`/addresses/${deleteAddressId}`);
       toast.success('Address removed');
+      setDeleteAddressId(null);
       loadData();
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Failed to remove address');
+    } finally {
+      setIsDeletingAddress(false);
     }
   };
 
@@ -841,6 +854,66 @@ export const AccountPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {deleteAddressId && (
+        <div
+          className="fixed inset-0 z-50 bg-neutral-950/40 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !isDeletingAddress && setDeleteAddressId(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-address-title"
+            className="bg-white rounded-3xl max-w-md w-full p-6 md:p-7 shadow-2xl border border-neutral-200 animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 id="delete-address-title" className="text-lg font-bold text-neutral-950">
+                    Remove Delivery Address?
+                  </h3>
+                  <p className="text-sm text-neutral-500 mt-1 leading-relaxed">
+                    Are you sure you want to remove this delivery address from your account?
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isDeletingAddress}
+                onClick={() => setDeleteAddressId(null)}
+                aria-label="Close dialog"
+                className="p-1.5 rounded-xl text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 mt-6 pt-5 border-t border-neutral-100">
+              <button
+                type="button"
+                disabled={isDeletingAddress}
+                onClick={() => setDeleteAddressId(null)}
+                className="px-4 py-2.5 rounded-xl border border-neutral-200 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingAddress}
+                onClick={confirmDeleteAddress}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition-colors disabled:opacity-60"
+              >
+                {isDeletingAddress && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isDeletingAddress ? 'Removing...' : 'Remove Address'}
+              </button>
+            </div>
           </div>
         </div>
       )}

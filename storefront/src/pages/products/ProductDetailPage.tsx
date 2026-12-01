@@ -248,6 +248,46 @@ export const ProductDetailPage: React.FC = () => {
   const compareAtPrice = selectedVariant.compareAtPrice ? Number(selectedVariant.compareAtPrice) : null;
   const availableStock = selectedVariant.inventory?.availableQuantity || 0;
   const isAvailable = availableStock > 0;
+  const canonicalUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/products/${product.slug}`
+      : `https://grandliving.in/products/${product.slug}`;
+  const productImage =
+    selectedImage ||
+    product.images?.[0]?.url ||
+    'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=800';
+  const seoDescription =
+    product.shortDescription ||
+    `Buy ${product.name} at Grand Living, Mohali. Handcrafted solid wood furniture and certified electronics with Cash on Delivery.`;
+  const productJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    image: product.images?.length ? product.images.map((img) => img.url) : [productImage],
+    description: seoDescription,
+    sku: selectedVariant.sku,
+    ...(product.brand?.name && {
+      brand: {
+        '@type': 'Brand',
+        name: product.brand.name,
+      },
+    }),
+    offers: {
+      '@type': 'Offer',
+      url: canonicalUrl,
+      priceCurrency: 'INR',
+      price: String(price),
+      availability: isAvailable ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+    },
+    ...(reviewStats &&
+      reviewStats.totalReviews > 0 && {
+        aggregateRating: {
+          '@type': 'AggregateRating',
+          ratingValue: reviewStats.averageRating,
+          reviewCount: reviewStats.totalReviews,
+        },
+      }),
+  };
 
   // Group specifications by groupName
   const groupedSpecs = product.specifications.reduce((acc, spec) => {
@@ -262,26 +302,21 @@ export const ProductDetailPage: React.FC = () => {
       {/* Dynamic SEO Meta */}
       <Helmet>
         <title>{`${product.name} | Grand Living Showroom`}</title>
-        <meta
-          name="description"
-          content={
-            product.shortDescription ||
-            `Buy ${product.name} at Grand Living, Mohali. Handcrafted solid wood furniture and certified electronics with Cash on Delivery.`
-          }
-        />
+        <meta name="description" content={seoDescription} />
+        <link rel="canonical" href={canonicalUrl} />
+        <meta property="og:site_name" content="Grand Living Furniture & Electronics" />
         <meta property="og:title" content={`${product.name} | Grand Living`} />
-        <meta
-          property="og:description"
-          content={product.shortDescription || `Handcrafted furniture & electronics at Grand Living, Mohali.`}
-        />
+        <meta property="og:description" content={seoDescription} />
         <meta property="og:type" content="product" />
-        <meta
-          property="og:url"
-          content={typeof window !== 'undefined' ? window.location.href : `https://grandliving.in/products/${product.slug}`}
-        />
-        <meta property="og:image" content={selectedImage || 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=800'} />
+        <meta property="og:url" content={canonicalUrl} />
+        <meta property="og:image" content={productImage} />
         <meta property="product:price:amount" content={String(price)} />
         <meta property="product:price:currency" content="INR" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={`${product.name} | Grand Living`} />
+        <meta name="twitter:description" content={seoDescription} />
+        <meta name="twitter:image" content={productImage} />
+        <script type="application/ld+json">{JSON.stringify(productJsonLd)}</script>
       </Helmet>
 
       {/* Breadcrumbs */}

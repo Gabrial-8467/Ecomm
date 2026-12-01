@@ -8,9 +8,33 @@ const deliveryService = new DeliveryService();
 export class DeliveryController {
   async checkPincode(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { pincode } = req.query as { pincode: string };
-      const result = await deliveryService.validatePincode(pincode);
+      const { pincode, city, state, source } = req.query as {
+        pincode: string;
+        city?: string;
+        state?: string;
+        source?: 'CHECK' | 'CHECKOUT';
+      };
+      const result = await deliveryService.validatePincode(pincode, { city, state, source });
       sendSuccess(res, result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getUnserviceableDemands(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await deliveryService.getUnserviceableDemands(req.query as any);
+      sendSuccess(res, result.items, undefined, 200, result.pagination);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async dismissUnserviceableDemand(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const id = paramToString(req.params.id);
+      await deliveryService.dismissUnserviceableDemand(id);
+      sendSuccess(res, null, 'Pincode demand entry removed');
     } catch (error) {
       next(error);
     }
