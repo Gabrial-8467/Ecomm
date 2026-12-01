@@ -341,6 +341,12 @@ export class AuthService {
       data: { passwordHash },
     });
 
+    // Revoke all active refresh sessions so stolen tokens cannot persist after a password change
+    await prisma.userSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+
     return { message: 'Password changed successfully' };
   }
 }

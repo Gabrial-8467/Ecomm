@@ -45,3 +45,31 @@ export const storefrontApiLimiter = rateLimit({
   identifier: 'storefront-api',
   keyGenerator: (req) => `storefront:${req.ip}`,
 });
+
+export const couponLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, // 10 minutes
+  max: 20,
+  message: {
+    success: false,
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Too many coupon validation attempts. Please wait a few minutes.',
+    },
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+export const publicActionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20,
+  message: {
+    success: false,
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Too many requests, please try again later.',
+    },
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});

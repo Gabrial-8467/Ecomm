@@ -4,6 +4,7 @@ import { CouponController } from './coupon.controller.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/role.js';
 import { validate } from '../../middleware/validate.js';
+import { couponLimiter } from '../../middleware/rate-limiter.js';
 
 const controller = new CouponController();
 
@@ -46,4 +47,4 @@ adminCouponRoutes.delete('/:id', requireAuth, requireRole('ADMIN'), controller.d
 
 export const storefrontCouponRoutes = Router();
 
-storefrontCouponRoutes.post('/validate', validate({ body: validateCouponBody }), controller.validate);
+storefrontCouponRoutes.post('/validate', couponLimiter, validate({ body: validateCouponBody }), controller.validate);

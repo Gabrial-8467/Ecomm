@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/role.js';
+import { publicActionLimiter } from '../../middleware/rate-limiter.js';
 import { env } from '../../config/env.js';
 import { cloudinary } from '../../config/cloudinary.js';
 import { sendSuccess } from '../../utils/response.js';
@@ -32,12 +33,61 @@ const upload = multer({
   fileFilter,
 });
 
+/**
+ * Verifies actual file magic bytes so spoofed MIME types or HTML/script uploads cannot be saved.
+ */
+function detectImageExtension(buffer: Buffer): string | null {
+  if (buffer.length < 12) return null;
+
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return '.jpg';
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return '.png';
+  }
+  // GIF87a / GIF89a
+  if (
+    buffer[0] === 0x47 &&
+    buffer[1] === 0x49 &&
+    buffer[2] === 0x46 &&
+    buffer[3] === 0x38 &&
+    (buffer[4] === 0x37 || buffer[4] === 0x39) &&
+    buffer[5] === 0x61
+  ) {
+    return '.gif';
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return '.webp';
+  }
+
+  return null;
+}
+
 // Helper to save a single file buffer to Cloudinary or local disk
 async function saveImageBuffer(
   req: Request,
   file: Express.Multer.File,
   subfolder: string = 'products'
 ): Promise<{ url: string; originalName: string; size: number }> {
+  const verifiedExt = detectImageExtension(file.buffer);
+  if (!verifiedExt) {
+    throw new BadRequestError('Invalid image file content. Allowed formats: JPEG, PNG, WEBP, GIF.');
+  }
   // Try Cloudinary first if configured
   if (env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET) {
     try {
@@ -70,9 +120,11 @@ async function saveImageBuffer(
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
 
-  const ext = path.extname(file.originalname) || '.jpg';
-  const cleanBase = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
-  const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}-${cleanBase}${ext}`;
+  const cleanBase = path
+    .basename(file.originalname, path.extname(file.originalname))
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 40);
+  const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}-${cleanBase}${verifiedExt}`;
   const filePath = path.join(uploadsDir, filename);
 
   await fs.promises.writeFile(filePath, file.buffer);
@@ -134,6 +186,7 @@ export const storefrontUploadRouter = Router();
 // Customer return damage photos upload endpoint (up to 4 photos)
 storefrontUploadRouter.post(
   '/return-images',
+  publicActionLimiter,
   requireAuth,
   requireRole('CUSTOMER'),
   upload.array('images', 4),

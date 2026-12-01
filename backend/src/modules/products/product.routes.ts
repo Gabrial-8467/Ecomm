@@ -5,6 +5,7 @@ import { validate } from '../../middleware/validate.js';
 import { createProductSchema, updateProductSchema, productQuerySchema } from './product.validation.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/role.js';
+import { publicActionLimiter } from '../../middleware/rate-limiter.js';
 import { BadRequestError } from '../../utils/errors.js';
 import { backInStockController } from '../back-in-stock/back-in-stock.controller.js';
 
@@ -43,4 +44,4 @@ export const storefrontProductRoutes = Router();
 storefrontProductRoutes.get('/', validate({ query: productQuerySchema }), controller.getAll);
 storefrontProductRoutes.get('/featured', controller.getFeatured);
 storefrontProductRoutes.get('/:slug', controller.getBySlug);
-storefrontProductRoutes.post('/:id/back-in-stock', (req, res, next) => backInStockController.subscribe(req, res).catch(next));
+storefrontProductRoutes.post('/:id/back-in-stock', publicActionLimiter, (req, res, next) => backInStockController.subscribe(req, res).catch(next));

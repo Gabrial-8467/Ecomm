@@ -12,11 +12,20 @@ import { sitemapRoutes } from './modules/seo/sitemap.routes.js';
 
 const app: Express = express();
 
+// Respect single reverse proxy hop in production for accurate req.ip & rate limiting
+app.set('trust proxy', env.NODE_ENV === 'production' ? 1 : false);
+app.disable('x-powered-by');
+
 // Backend request logging (must be first so every request/response is logged)
 app.use(requestLogger);
 
 // Security headers
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
 
 // Cross-Origin Resource Sharing
 const configuredOrigins = [
@@ -63,8 +72,18 @@ app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 app.use(cookieParser());
 
-// Static files for uploads fallback
-app.use('/uploads', express.static(path.join(process.cwd(), 'public', 'uploads')));
+// Static files for uploads fallback (hardened against MIME sniffing & script execution)
+app.use(
+  '/uploads',
+  express.static(path.join(process.cwd(), 'public', 'uploads'), {
+    dotfiles: 'ignore',
+    setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    },
+  })
+);
 
 // Health check endpoint
 app.get('/health', (_req: Request, res: Response) => {
