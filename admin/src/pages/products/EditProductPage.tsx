@@ -20,6 +20,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ErrorBanner } from '../../components/common/ErrorBanner.js';
 
 interface EditVariantForm {
   id?: string;
@@ -44,6 +45,7 @@ export const EditProductPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'edit'>('overview');
 
@@ -68,6 +70,7 @@ export const EditProductPage: React.FC = () => {
 
   async function fetchProductAndMeta() {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const [prodRes, catRes, brandRes] = await Promise.all([
         api.get(`/products/${id}`),
@@ -111,8 +114,9 @@ export const EditProductPage: React.FC = () => {
       );
 
       setImages(p.images?.map((img) => img.url) || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load product details:', err);
+      setLoadError(err.response?.data?.error?.message || 'Failed to load product details');
       toast.error('Failed to load product details');
     } finally {
       setIsLoading(false);
@@ -210,11 +214,31 @@ export const EditProductPage: React.FC = () => {
     setSpecs(specs.filter((_, i) => i !== idx));
   };
 
-  if (isLoading || !product) {
+  if (isLoading) {
     return (
       <div className="space-y-6 animate-pulse">
-        <div className="h-8 bg-slate-200 rounded-lg w-48" />
-        <div className="h-96 bg-white rounded-2xl border border-slate-200" />
+        <div className="h-8 bg-zinc-200 rounded-lg w-48" />
+        <div className="h-96 bg-white rounded-xl border border-zinc-200" />
+      </div>
+    );
+  }
+
+  if (loadError || !product) {
+    return (
+      <div className="space-y-5">
+        <Link
+          to="/products"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Products</span>
+        </Link>
+        <ErrorBanner
+          title="Product details unavailable"
+          message={loadError || 'Product could not be loaded.'}
+          onRetry={fetchProductAndMeta}
+          isRetrying={isLoading}
+        />
       </div>
     );
   }
@@ -229,42 +253,43 @@ export const EditProductPage: React.FC = () => {
   );
 
   return (
-    <div className="w-full space-y-8 pb-16">
+    <div className="w-full space-y-6 pb-12">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200">
+        <div className="flex items-center gap-3.5">
           <Link
             to="/products"
-            className="p-2 text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors"
+            className="p-2 text-zinc-500 hover:text-zinc-950 bg-white border border-zinc-200 rounded-lg hover:bg-zinc-50 transition-colors"
+            aria-label="Back to products"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{product.name}</h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">{product.name}</h1>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                   product.status === 'ACTIVE'
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-slate-100 text-slate-700 border border-slate-200'
+                    : 'bg-zinc-100 text-zinc-700 border border-zinc-200'
                 }`}
               >
                 {product.status}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Category: <span className="font-semibold text-slate-700">{product.category?.name}</span> • Brand:{' '}
-              <span className="font-semibold text-slate-700">{product.brand?.name || 'In-House'}</span>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Category: <span className="font-semibold text-zinc-700">{product.category?.name}</span> • Brand:{' '}
+              <span className="font-semibold text-zinc-700">{product.brand?.name || 'In-House'}</span>
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <a
             href={`http://localhost:5173/products/${product.slug}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors"
+            className="px-3.5 py-2 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
           >
             <ExternalLink className="w-3.5 h-3.5 text-amber-600" />
             <span>Storefront View</span>
@@ -272,16 +297,18 @@ export const EditProductPage: React.FC = () => {
 
           {activeTab === 'overview' ? (
             <button
+              type="button"
               onClick={() => setActiveTab('edit')}
-              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+              className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Edit3 className="w-4 h-4" />
-              <span>Edit Product & Variants</span>
+              <Edit3 className="w-3.5 h-3.5 text-amber-400" />
+              <span>Edit Product &amp; Variants</span>
             </button>
           ) : (
             <button
+              type="button"
               onClick={() => setActiveTab('overview')}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors"
+              className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
             >
               Cancel Editing
             </button>
@@ -290,36 +317,38 @@ export const EditProductPage: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 w-fit">
+      <div className="flex bg-zinc-100 p-1 rounded-lg border border-zinc-200/80 w-fit">
         <button
+          type="button"
           onClick={() => setActiveTab('overview')}
-          className={`px-5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+          className={`px-4 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
             activeTab === 'overview'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-zinc-950 font-semibold shadow-2xs'
+              : 'text-zinc-600 hover:text-zinc-950'
           }`}
         >
-          <Eye className="w-4 h-4" />
+          <Eye className="w-3.5 h-3.5" />
           <span>Product Overview</span>
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('edit')}
-          className={`px-5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+          className={`px-4 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-2 cursor-pointer ${
             activeTab === 'edit'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-zinc-950 font-semibold shadow-2xs'
+              : 'text-zinc-600 hover:text-zinc-950'
           }`}
         >
-          <Edit3 className="w-4 h-4" />
-          <span>Edit Details & Pricing</span>
+          <Edit3 className="w-3.5 h-3.5" />
+          <span>Edit Details &amp; Pricing</span>
         </button>
       </div>
 
       {activeTab === 'overview' ? (
         /* ================= OVERVIEW TAB ================= */
-        <div className="space-y-8">
+        <div className="space-y-6">
           {/* Main Info Card */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 bg-white border border-slate-200/90 rounded-3xl p-6 lg:p-8 shadow-xs">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 bg-white border border-zinc-200 rounded-xl p-5 sm:p-6">
             {/* Gallery Left */}
             <div className="space-y-4">
               <div className="aspect-square rounded-2xl overflow-hidden bg-slate-50 border border-slate-200 shadow-2xs">

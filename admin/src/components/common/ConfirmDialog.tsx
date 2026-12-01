@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Loader2, Trash2, X } from 'lucide-react';
+import { useEscapeKey } from '../../hooks/useEscapeKey.js';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -26,6 +27,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  useEscapeKey(open && !isConfirming, onCancel);
+
   if (!open) return null;
 
   const isDanger = tone === 'danger';
@@ -38,6 +41,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
         className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 border border-slate-200 shadow-2xl space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
@@ -52,14 +58,17 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="text-base font-bold text-slate-900">{title}</h3>
+            <h3 id="confirm-dialog-title" className="text-base font-bold text-slate-900">
+              {title}
+            </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">{description}</p>
           </div>
           <button
             type="button"
             disabled={isConfirming}
             onClick={onCancel}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded-lg disabled:opacity-40"
+            aria-label="Close dialog"
+            className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

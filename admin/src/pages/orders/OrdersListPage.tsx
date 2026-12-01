@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { Order } from '../../types/index.js';
 import { Pagination, PaginationMeta, getSerialNumber } from '../../components/common/Pagination.js';
-import { Search, Phone, Eye, Download, Printer, Truck, X } from 'lucide-react';
+import { OrderStatusBadge } from '../../components/common/OrderStatusBadge.js';
+import { ErrorBanner } from '../../components/common/ErrorBanner.js';
+import { SearchInput } from '../../components/common/SearchInput.js';
+import { useEscapeKey } from '../../hooks/useEscapeKey.js';
+import { Phone, Eye, Download, Printer, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const OrdersListPage: React.FC = () => {
@@ -11,6 +15,7 @@ export const OrdersListPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [pagination, setPagination] = useState<PaginationMeta>({
     total: 0,
     page: 1,
@@ -24,16 +29,20 @@ export const OrdersListPage: React.FC = () => {
   const [vehicleNumber, setVehicleNumber] = useState('PB-65-AW-4821');
   const [onlyOutForDelivery, setOnlyOutForDelivery] = useState(false);
 
+  useEscapeKey(runSheetOpen, () => setRunSheetOpen(false));
+
   useEffect(() => {
     fetchOrders(1);
   }, [statusFilter]);
 
-  async function fetchOrders(page = 1, limit = pagination.limit) {
+  async function fetchOrders(page = 1, limit = pagination.limit, searchOverride?: string) {
     setIsLoading(true);
+    setLoadError(null);
     try {
+      const effectiveSearch = searchOverride !== undefined ? searchOverride : search;
       const params: Record<string, any> = { page, limit };
       if (statusFilter) params.status = statusFilter;
-      if (search) params.orderNumber = search;
+      if (effectiveSearch) params.orderNumber = effectiveSearch;
 
       const response = await api.get('/orders/all', { params });
       setOrders(response.data?.data || []);
@@ -42,8 +51,9 @@ export const OrdersListPage: React.FC = () => {
       } else {
         setPagination((prev) => ({ ...prev, page, limit }));
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load orders:', err);
+      setLoadError(err.response?.data?.error?.message || 'Failed to load orders. Please retry.');
     } finally {
       setIsLoading(false);
     }
@@ -102,213 +112,155 @@ export const OrdersListPage: React.FC = () => {
     toast.success(`Exported ${orders.length} orders to CSV`);
   };
 
-  const getStatusBadge = (status: Order['status']) => {
-    switch (status) {
-      case 'DELIVERED':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            <span>Delivered</span>
-          </span>
-        );
-      case 'CANCELLED':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 text-rose-800 border border-rose-200 text-[10px] font-bold rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-            <span>Cancelled</span>
-          </span>
-        );
-      case 'RETURN_REQUESTED':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-300 text-[10px] font-bold rounded-full animate-pulse">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-            <span>Return Requested</span>
-          </span>
-        );
-      case 'RETURNED':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 text-rose-800 border border-rose-200 text-[10px] font-bold rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
-            <span>Returned & Restocked</span>
-          </span>
-        );
-      case 'OUT_FOR_DELIVERY':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-            <span>Out for Delivery</span>
-          </span>
-        );
-      case 'CONFIRMED':
-      case 'PROCESSING':
-      case 'READY_FOR_DISPATCH':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-bold rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-            <span>{status.replace(/_/g, ' ')}</span>
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-bold rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-            <span>Placed (Pending)</span>
-          </span>
-        );
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Order Fulfillment</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Review customer orders, phone-confirm schedules, and update local dispatch status
+          <h1 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
+            Order Fulfillment
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Review customer orders, phone-confirm schedules, and update dispatch status
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setRunSheetOpen(true)}
-            className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-2"
-          >
-            <Truck className="w-4 h-4" />
-            <span>Driver Run Sheet</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={exportOrdersCSV}
-            className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-2"
+            className="px-3.5 py-2 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
-            <Download className="w-4 h-4 text-slate-500" />
-            <span>Export Orders CSV</span>
+            <Download className="w-3.5 h-3.5 text-zinc-500" />
+            <span>Export CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setRunSheetOpen(true)}
+            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <Truck className="w-3.5 h-3.5 text-amber-400" />
+            <span>Driver Run Sheet</span>
           </button>
         </div>
       </div>
 
-      {/* Quick Filter Tabs & Search Bar */}
-      <div className="space-y-3">
-        {/* Quick Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            { label: 'All Orders', value: '' },
-            { label: 'Confirmed & Processing', value: 'CONFIRMED' },
-            { label: 'Out for Delivery', value: 'OUT_FOR_DELIVERY' },
-            { label: 'Delivered', value: 'DELIVERED' },
-            { label: 'Return Requests', value: 'RETURN_REQUESTED', isAlert: true },
-            { label: 'Returned & Restocked', value: 'RETURNED' },
-            { label: 'Cancelled', value: 'CANCELLED' },
-          ].map((tab) => {
-            const isActive = statusFilter === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => setStatusFilter(tab.value)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  isActive
-                    ? 'bg-amber-700 text-white shadow-xs'
-                    : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs'
-                }`}
-              >
-                {tab.isAlert && (
-                  <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-white' : 'bg-amber-600 animate-pulse'}`} />
-                )}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+      {loadError && (
+        <ErrorBanner
+          title="Could not load orders"
+          message={loadError}
+          onRetry={() => fetchOrders(pagination.page)}
+          isRetrying={isLoading}
+        />
+      )}
 
-        {/* Filter / Search Bar */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-4 justify-between">
-          <form onSubmit={handleSearch} className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search by order number or customer phone..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 text-sm text-slate-900 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white transition-all"
-            />
-          </form>
+      {/* Unified Command Table Card */}
+      <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
+        {/* Integrated Toolbar */}
+        <div className="p-4 border-b border-zinc-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1 bg-zinc-100 p-1 rounded-lg border border-zinc-200/70 max-w-full">
+              {[
+                { label: 'All', value: '' },
+                { label: 'Confirmed', value: 'CONFIRMED' },
+                { label: 'Out for Delivery', value: 'OUT_FOR_DELIVERY' },
+                { label: 'Delivered', value: 'DELIVERED' },
+                { label: 'Returns', value: 'RETURN_REQUESTED', isAlert: true },
+                { label: 'Restocked', value: 'RETURNED' },
+                { label: 'Cancelled', value: 'CANCELLED' },
+              ].map((tab) => {
+                const isActive = statusFilter === tab.value;
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.value)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
+                      isActive
+                        ? 'bg-white text-zinc-950 font-semibold shadow-2xs'
+                        : 'text-zinc-600 hover:text-zinc-950'
+                    }`}
+                  >
+                    {tab.isAlert && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 px-3.5 py-2 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white"
-          >
-            <option value="">All Fulfillment Statuses</option>
-            <option value="PLACED">Placed (Pending Store Call)</option>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="PROCESSING">Processing / Assembling</option>
-            <option value="READY_FOR_DISPATCH">Ready for Dispatch</option>
-            <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
-            <option value="DELIVERED">Delivered (COD Collected)</option>
-            <option value="RETURN_REQUESTED">Return Requested (Review)</option>
-            <option value="RETURNED">Returned & Restocked</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Orders Table Container */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        {/* Table Subheader */}
-        <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-sm font-bold text-slate-800">Recent Customer Orders</h2>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-              {orders.length} {orders.length === 1 ? 'order' : 'orders'}
+            <span className="text-xs font-medium text-zinc-500 tabular-nums">
+              <strong className="text-zinc-900">{orders.length}</strong> shown
             </span>
           </div>
-          {statusFilter && (
-            <span className="text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 font-medium flex items-center gap-1.5">
-              Filtered by: <strong className="font-semibold uppercase tracking-wide">{statusFilter.replace(/_/g, ' ')}</strong>
-            </span>
-          )}
+
+          <div className="flex flex-col sm:flex-row gap-3 justify-between">
+            <form onSubmit={handleSearch} className="flex-1 max-w-md">
+              <SearchInput
+                value={search}
+                onChange={(val) => {
+                  setSearch(val);
+                  if (val === '') fetchOrders(1, pagination.limit, '');
+                }}
+                placeholder="Search by order number or customer phone..."
+              />
+            </form>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="bg-zinc-50 border border-zinc-200 text-xs font-medium text-zinc-700 px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white"
+            >
+              <option value="">All Fulfillment Statuses</option>
+              <option value="PLACED">Placed (Pending Store Call)</option>
+              <option value="CONFIRMED">Confirmed</option>
+              <option value="PROCESSING">Processing / Assembling</option>
+              <option value="READY_FOR_DISPATCH">Ready for Dispatch</option>
+              <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
+              <option value="DELIVERED">Delivered (COD Collected)</option>
+              <option value="RETURN_REQUESTED">Return Requested (Review)</option>
+              <option value="RETURNED">Returned &amp; Restocked</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-700">
-            <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
+          <table className="w-full text-left text-xs text-zinc-700">
+            <thead className="bg-zinc-50/90 border-b border-zinc-200 uppercase font-semibold text-[10px] tracking-wider text-zinc-500">
               <tr>
-                <th className="py-3.5 px-4 w-16">Sr. No.</th>
-                <th className="py-3.5 px-6">Order ID & Date</th>
-                <th className="py-3.5 px-6">Customer & Contact</th>
-                <th className="py-3.5 px-6">Delivery Location</th>
-                <th className="py-3.5 px-6">Amount & Payment</th>
-                <th className="py-3.5 px-6">Fulfillment</th>
-                <th className="py-3.5 px-6 text-right">Actions</th>
+                <th className="py-3 px-4 w-12">#</th>
+                <th className="py-3 px-4">Order ID &amp; Date</th>
+                <th className="py-3 px-4">Customer</th>
+                <th className="py-3 px-4">Location</th>
+                <th className="py-3 px-4">Total &amp; Method</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
+            <tbody className="divide-y divide-zinc-100 font-medium">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
-                    <div className="inline-block w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full animate-spin mb-2" />
-                    <p className="text-xs font-medium text-slate-500">Loading order records...</p>
+                  <td colSpan={7} className="py-16 text-center text-zinc-400">
+                    <div className="inline-block w-6 h-6 border-2 border-zinc-900 border-t-amber-500 rounded-full animate-spin mb-2" />
+                    <p className="text-xs font-medium text-zinc-500">Loading order records...</p>
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
-                    <p className="text-sm font-semibold text-slate-600 mb-1">No orders found</p>
-                    <p className="text-xs text-slate-400">Try adjusting your search query or status filter.</p>
+                  <td colSpan={7} className="py-16 text-center text-zinc-400">
+                    <p className="text-sm font-semibold text-zinc-700 mb-1">No orders found</p>
+                    <p className="text-xs text-zinc-400">Try adjusting your search query or status filter.</p>
                   </td>
                 </tr>
               ) : (
                 orders.map((order, idx) => (
-                  <tr key={order.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <td className="py-4 px-4 font-mono text-slate-500 font-semibold">
+                  <tr key={order.id} className="hover:bg-zinc-50/80 transition-colors group">
+                    <td className="py-3.5 px-4 font-mono tabular-nums text-zinc-400">
                       {getSerialNumber(pagination.page, pagination.limit, idx)}
                     </td>
-                    <td className="py-4 px-6">
-                      <span className="inline-block font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                    <td className="py-3.5 px-4">
+                      <span className="inline-block font-mono font-semibold text-zinc-950 bg-zinc-100 px-2 py-0.5 rounded-md border border-zinc-200">
                         #{order.orderNumber}
                       </span>
-                      <p className="text-[11px] text-slate-400 font-normal mt-1">
+                      <p className="text-[11px] text-zinc-400 font-normal mt-1 tabular-nums">
                         {new Date(order.createdAt).toLocaleDateString('en-IN', {
                           day: 'numeric',
                           month: 'short',
@@ -317,55 +269,57 @@ export const OrdersListPage: React.FC = () => {
                       </p>
                     </td>
 
-                    <td className="py-4 px-6">
-                      <p className="font-bold text-slate-900 group-hover:text-amber-800 transition-colors">
-                        {order.customerName}
-                      </p>
+                    <td className="py-3.5 px-4">
+                      <p className="font-semibold text-zinc-900">{order.customerName}</p>
                       <a
                         href={`tel:${order.customerPhone}`}
-                        className="text-amber-700 font-semibold hover:underline inline-flex items-center gap-1 text-[11px] mt-0.5"
+                        className="text-zinc-500 hover:text-amber-700 font-mono inline-flex items-center gap-1 text-[11px] mt-0.5"
                       >
                         <Phone className="w-3 h-3 text-amber-600" />
                         <span>{order.customerPhone}</span>
                       </a>
                     </td>
 
-                    <td className="py-4 px-6">
-                      <p className="text-slate-800 font-semibold">
+                    <td className="py-3.5 px-4">
+                      <p className="text-zinc-800 font-medium">
                         {order.deliveryAddress?.city || 'Local Area'}
                       </p>
-                      <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                        PIN: {order.deliveryAddress?.pincode}
+                      <p className="text-[11px] text-zinc-400 font-mono mt-0.5 tabular-nums">
+                        {order.deliveryAddress?.pincode}
                       </p>
                     </td>
 
-                    <td className="py-4 px-6">
-                      <p className="font-bold text-slate-900 text-sm">
+                    <td className="py-3.5 px-4">
+                      <p className="font-semibold tabular-nums text-zinc-950 text-[13px]">
                         ₹{Number(order.totalAmount).toLocaleString('en-IN')}
                       </p>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <span className={`inline-block px-1.5 py-0.2 rounded text-[10px] font-bold uppercase tracking-wider ${
-                          order.paymentMethod === 'COD' 
-                            ? 'bg-amber-100 text-amber-800' 
-                            : 'bg-emerald-100 text-emerald-800'
-                        }`}>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span
+                          className={`inline-block px-1.5 py-0.2 rounded text-[10px] font-semibold uppercase ${
+                            order.paymentMethod === 'COD'
+                              ? 'bg-amber-50 text-amber-800 border border-amber-200/70'
+                              : 'bg-emerald-50 text-emerald-800 border border-emerald-200/70'
+                          }`}
+                        >
                           {order.paymentMethod}
                         </span>
-                        <span className="text-[10px] text-slate-400 capitalize">
+                        <span className="text-[10px] text-zinc-400 capitalize">
                           {order.paymentStatus?.toLowerCase()}
                         </span>
                       </div>
                     </td>
 
-                    <td className="py-4 px-6">{getStatusBadge(order.status)}</td>
+                    <td className="py-3.5 px-4">
+                      <OrderStatusBadge status={order.status} />
+                    </td>
 
-                    <td className="py-4 px-6 text-right">
+                    <td className="py-3.5 px-4 text-right">
                       <Link
                         to={`/orders/${order.orderNumber}`}
-                        className="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border border-slate-200 shadow-2xs hover:border-slate-300 transition-all"
+                        className="px-3 py-1.5 bg-white hover:bg-zinc-900 text-zinc-700 hover:text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border border-zinc-200 hover:border-zinc-900 transition-colors"
                       >
-                        <Eye className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-600" />
-                        <span>View Order</span>
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Open</span>
                       </Link>
                     </td>
                   </tr>
@@ -389,8 +343,17 @@ export const OrdersListPage: React.FC = () => {
 
       {/* Driver Run Sheet Print Modal */}
       {runSheetOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-4xl w-full border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setRunSheetOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="run-sheet-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-4xl w-full border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto"
+          >
             {/* Header / Config */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 print:hidden">
               <div className="flex items-center gap-3">
@@ -398,7 +361,9 @@ export const OrdersListPage: React.FC = () => {
                   <Truck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">Delivery Dispatch Run Sheet</h3>
+                  <h3 id="run-sheet-modal-title" className="text-lg font-bold text-slate-900">
+                    Delivery Dispatch Run Sheet
+                  </h3>
                   <p className="text-xs text-slate-500">Printable manifest for local van driver and cash collection</p>
                 </div>
               </div>

@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { Order } from '../../types/index.js';
 import { Pagination, paginateItems } from '../../components/common/Pagination.js';
+import { ErrorBanner } from '../../components/common/ErrorBanner.js';
+import { SearchInput } from '../../components/common/SearchInput.js';
+import { useEscapeKey } from '../../hooks/useEscapeKey.js';
 import {
   RotateCcw,
   PackageCheck,
   AlertTriangle,
   CheckCircle2,
-  Search,
   Download,
   ExternalLink,
   Package,
@@ -34,6 +36,7 @@ import { parseOrderNotes } from '../../utils/orderNotes.js';
 export const ReturnsPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'RETURN_REQUESTED' | 'RETURNED'>('all');
   const [page, setPage] = useState(1);
@@ -46,8 +49,17 @@ export const ReturnsPage: React.FC = () => {
   const [actionNote, setActionNote] = useState('');
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
+  useEscapeKey(Boolean(lightboxImage), () => setLightboxImage(null));
+  useEscapeKey(Boolean(approveModalOrder) && isProcessing !== approveModalOrder?.id, () =>
+    setApproveModalOrder(null)
+  );
+  useEscapeKey(Boolean(declineModalOrder) && isProcessing !== declineModalOrder?.id, () =>
+    setDeclineModalOrder(null)
+  );
+
   const fetchReturns = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       // Fetch both RETURN_REQUESTED and RETURNED
       const [reqRes, retRes] = await Promise.all([
@@ -62,8 +74,9 @@ export const ReturnsPage: React.FC = () => {
       );
 
       setOrders(combined);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load return orders:', err);
+      setLoadError(err.response?.data?.error?.message || 'Failed to load return orders');
       toast.error('Failed to load return orders');
     } finally {
       setIsLoading(false);
@@ -204,31 +217,24 @@ export const ReturnsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8">
+    <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shadow-xs">
-              <RotateCcw className="w-5 h-5 stroke-[2.2]" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Returns & Warehouse Restocks
-              </h1>
-              <p className="text-xs text-slate-500">
-                Audit damage claims, verify showroom return pickups, authorize stock restock, and manage client refunds
-              </p>
-            </div>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950">
+            Returns &amp; Warehouse Restocks
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Audit damage claims, verify showroom pickups, authorize stock restock, and settle refunds
+          </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={fetchReturns}
             disabled={isLoading}
-            className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs"
+            className="px-3.5 py-2 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -236,139 +242,140 @@ export const ReturnsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-xs"
+            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
-            <Download className="w-4 h-4" />
-            <span>Export Returns Audit</span>
+            <Download className="w-3.5 h-3.5 text-amber-400" />
+            <span>Export Audit CSV</span>
           </button>
         </div>
       </div>
 
-      {/* 4 KPI Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Pending Tickets */}
-        <div className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs relative overflow-hidden">
+      {/* Unified 4 KPI Metric Bar */}
+      <div className="bg-white rounded-xl border border-zinc-200 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 overflow-hidden">
+        <div className="p-5 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-              Return Tickets Under Review
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
+              Under Review
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-200">
-              <AlertTriangle className="w-4 h-4" />
+            <AlertTriangle className="w-4 h-4 text-amber-600" />
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <p className="text-2xl font-bold tracking-tight text-zinc-950 tabular-nums">{pendingCount}</p>
+              {pendingCount > 0 && (
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-800">
+                  Needs action
+                </span>
+              )}
             </div>
+            <p className="text-[11px] text-zinc-500 mt-1">Awaiting showroom inspection</p>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <p className="text-2xl font-bold tracking-tight text-slate-900">{pendingCount}</p>
-            {pendingCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 animate-pulse">
-                Needs Staff Action
-              </span>
-            )}
-          </div>
-          <p className="text-[11px] text-slate-500 mt-1">Reported by clients awaiting showroom pickup/inspection</p>
         </div>
 
-        {/* Restocked Orders */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+        <div className="p-5 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Completed Restocked Orders
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Completed Restocks
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200">
-              <PackageCheck className="w-4 h-4" />
-            </div>
+            <PackageCheck className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold tracking-tight text-slate-900 mt-3">{returnedCount}</p>
-          <p className="text-[11px] text-slate-500 mt-1">Received at warehouse & stock incremented</p>
+          <div>
+            <p className="text-2xl font-bold tracking-tight text-zinc-950 tabular-nums">{returnedCount}</p>
+            <p className="text-[11px] text-zinc-500 mt-1">Verified &amp; stock incremented</p>
+          </div>
         </div>
 
-        {/* Units Restocked */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+        <div className="p-5 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Total Units Restocked
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Units Restocked
             </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-200">
-              <Warehouse className="w-4 h-4" />
-            </div>
+            <Warehouse className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-bold tracking-tight text-slate-900 mt-3">+{totalRestockedUnits} Units</p>
-          <p className="text-[11px] text-slate-500 mt-1">Physical stock restored to available inventory</p>
+          <div>
+            <p className="text-2xl font-bold tracking-tight text-zinc-950 tabular-nums">+{totalRestockedUnits}</p>
+            <p className="text-[11px] text-zinc-500 mt-1">Restored to live inventory</p>
+          </div>
         </div>
 
-        {/* Total Refund Value */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+        <div className="p-5 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Total Refund Settlement
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Refund Settlement
             </span>
-            <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center border border-rose-200">
-              <IndianRupee className="w-4 h-4" />
-            </div>
+            <IndianRupee className="w-4 h-4 text-rose-600" />
           </div>
-          <p className="text-2xl font-bold tracking-tight text-slate-900 mt-3 font-mono">
-            ₹{Number(totalRefundedAmount).toLocaleString('en-IN')}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1">Payment marked as REFUNDED</p>
+          <div>
+            <p className="text-2xl font-bold tracking-tight text-zinc-950 tabular-nums">
+              ₹{Number(totalRefundedAmount).toLocaleString('en-IN')}
+            </p>
+            <p className="text-[11px] text-zinc-500 mt-1">Marked as refunded</p>
+          </div>
         </div>
       </div>
 
       {/* Filter Tabs & Search Controls */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-white p-3.5 rounded-xl border border-zinc-200/90 space-y-3">
+        <div className="flex flex-wrap items-center gap-1 bg-zinc-100 p-1 rounded-lg border border-zinc-200/70 w-fit max-w-full">
           <button
             type="button"
             onClick={() => setActiveTab('all')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
               activeTab === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+                ? 'bg-white text-zinc-950 font-semibold shadow-2xs'
+                : 'text-zinc-600 hover:text-zinc-950'
             }`}
           >
-            All Return Records ({orders.length})
+            All Records ({orders.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('RETURN_REQUESTED')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'RETURN_REQUESTED'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+                ? 'bg-white text-zinc-950 font-semibold shadow-2xs'
+                : 'text-zinc-600 hover:text-zinc-950'
             }`}
           >
-            <span className={`w-2 h-2 rounded-full ${activeTab === 'RETURN_REQUESTED' ? 'bg-white' : 'bg-amber-600 animate-pulse'}`} />
-            <span>Pending Review Tickets ({pendingCount})</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+            <span>Pending Review ({pendingCount})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('RETURNED')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'RETURNED'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+                ? 'bg-white text-zinc-950 font-semibold shadow-2xs'
+                : 'text-zinc-600 hover:text-zinc-950'
             }`}
           >
-            <span className={`w-2 h-2 rounded-full ${activeTab === 'RETURNED' ? 'bg-white' : 'bg-emerald-600'}`} />
-            <span>Completed & Restocked ({returnedCount})</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <span>Completed ({returnedCount})</span>
           </button>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <div className="relative flex-1 w-full max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search by order #, customer name, phone, city..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 text-xs text-slate-900 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white transition-all font-medium"
-            />
-          </div>
+        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between pt-1">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search by order #, customer name, phone, city..."
+            className="flex-1 w-full max-w-md"
+          />
 
-          <div className="text-xs text-slate-500">
-            Showing <strong className="text-slate-800">{filteredOrders.length}</strong> of {orders.length} return records
+          <div className="text-xs text-zinc-500 tabular-nums">
+            Showing <strong className="text-zinc-900">{filteredOrders.length}</strong> of {orders.length} records
           </div>
         </div>
       </div>
+
+      {loadError && (
+        <ErrorBanner
+          title="Could not load return requests"
+          message={loadError}
+          onRetry={fetchReturns}
+          isRetrying={isLoading}
+        />
+      )}
 
       {/* Main Returns Card Feed */}
       <div>
@@ -423,7 +430,7 @@ export const ReturnsPage: React.FC = () => {
                       {/* Status Badge */}
                       {isPending ? (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                          <span className="w-2 h-2 rounded-full bg-amber-600 animate-pulse" />
+                          <span className="w-2 h-2 rounded-full bg-amber-600" />
                           <span>Action Required: Return Ticket Filed</span>
                         </span>
                       ) : (
@@ -782,14 +789,25 @@ export const ReturnsPage: React.FC = () => {
 
       {/* Approve & Restock Confirmation Modal */}
       {approveModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl border border-slate-200 max-w-lg w-full p-6 sm:p-7 shadow-xl space-y-5">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs"
+          onClick={() => isProcessing !== approveModalOrder.id && setApproveModalOrder(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="approve-return-title"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl border border-slate-200 max-w-lg w-full p-6 sm:p-7 shadow-xl space-y-5"
+          >
             <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
               <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
                 <PackageCheck className="w-5 h-5 stroke-[2]" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Authorize Return & Restock</h3>
+                <h3 id="approve-return-title" className="text-base font-bold text-slate-900">
+                  Authorize Return & Restock
+                </h3>
                 <p className="text-xs text-slate-500">Order #{approveModalOrder.orderNumber}</p>
               </div>
             </div>
@@ -848,14 +866,25 @@ export const ReturnsPage: React.FC = () => {
 
       {/* Decline Confirmation Modal */}
       {declineModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl border border-slate-200 max-w-lg w-full p-6 sm:p-7 shadow-xl space-y-5">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs"
+          onClick={() => isProcessing !== declineModalOrder.id && setDeclineModalOrder(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="decline-return-title"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl border border-slate-200 max-w-lg w-full p-6 sm:p-7 shadow-xl space-y-5"
+          >
             <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
               <div className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center">
                 <XCircle className="w-5 h-5 stroke-[2]" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Decline Return Request</h3>
+                <h3 id="decline-return-title" className="text-base font-bold text-slate-900">
+                  Decline Return Request
+                </h3>
                 <p className="text-xs text-slate-500">Order #{declineModalOrder.orderNumber}</p>
               </div>
             </div>
@@ -906,6 +935,9 @@ export const ReturnsPage: React.FC = () => {
           onClick={() => setLightboxImage(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Damage evidence inspection"
             className="relative max-w-4xl max-h-[90vh] bg-slate-900 rounded-3xl overflow-hidden p-2 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >

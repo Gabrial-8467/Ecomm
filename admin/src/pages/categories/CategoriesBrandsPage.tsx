@@ -3,6 +3,8 @@ import { api } from '../../services/api/client.js';
 import { Category, Brand } from '../../types/index.js';
 import { Pagination, paginateItems, getSerialNumber } from '../../components/common/Pagination.js';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
+import { ErrorBanner } from '../../components/common/ErrorBanner.js';
+import { useEscapeKey } from '../../hooks/useEscapeKey.js';
 import {
   Layers,
   Award,
@@ -21,6 +23,7 @@ export const CategoriesBrandsPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     type: 'category' | 'brand';
     id: string;
@@ -53,18 +56,23 @@ export const CategoriesBrandsPage: React.FC = () => {
   const [isBrandSubmitting, setIsBrandSubmitting] = useState(false);
   const [isUploadingBrandLogo, setIsUploadingBrandLogo] = useState(false);
 
+  useEscapeKey(catModalOpen && !isCatSubmitting, () => setCatModalOpen(false));
+  useEscapeKey(brandModalOpen && !isBrandSubmitting, () => setBrandModalOpen(false));
+
   useEffect(() => {
     loadData();
   }, []);
 
   const loadData = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const [cRes, bRes] = await Promise.all([api.get('/categories'), api.get('/brands')]);
       setCategories(cRes.data?.data || []);
       setBrands(bRes.data?.data || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load categories/brands:', err);
+      setLoadError(err.response?.data?.error?.message || 'Failed to load catalog taxonomy');
       toast.error('Failed to load data');
     } finally {
       setIsLoading(false);
@@ -262,36 +270,38 @@ export const CategoriesBrandsPage: React.FC = () => {
       {/* Page Title & Tab Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Catalog Taxonomy</h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
+            Categories &amp; Brands
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
             Manage showroom department categories, subcategories, and manufacturer brands
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex bg-zinc-100 p-1 rounded-lg border border-zinc-200/80">
             <button
               type="button"
               onClick={() => setActiveTab('categories')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'categories'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-zinc-950 font-semibold shadow-2xs'
+                  : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
-              <Layers className="w-3.5 h-3.5 text-amber-700" />
+              <Layers className="w-3.5 h-3.5 text-amber-600" />
               <span>Categories ({categories.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('brands')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'brands'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-zinc-950 font-semibold shadow-2xs'
+                  : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
-              <Award className="w-3.5 h-3.5 text-amber-700" />
+              <Award className="w-3.5 h-3.5 text-amber-600" />
               <span>Brands ({brands.length})</span>
             </button>
           </div>
@@ -299,30 +309,39 @@ export const CategoriesBrandsPage: React.FC = () => {
           <button
             type="button"
             onClick={activeTab === 'categories' ? openAddCategory : openAddBrand}
-            className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
+            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5 text-amber-400" />
             <span>{activeTab === 'categories' ? 'Add Category' : 'Add Brand'}</span>
           </button>
         </div>
       </div>
 
+      {loadError && (
+        <ErrorBanner
+          title="Could not load categories & brands"
+          message={loadError}
+          onRetry={loadData}
+          isRetrying={isLoading}
+        />
+      )}
+
       {/* Categories View */}
       {activeTab === 'categories' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-xl border border-zinc-200/90 overflow-hidden">
           {/* Subheader */}
-          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+          <div className="px-5 py-3.5 border-b border-zinc-200/80 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-sm font-bold text-slate-800">Product Categories & Taxonomy</h2>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                {categories.length} {categories.length === 1 ? 'category' : 'categories'}
+              <h2 className="text-sm font-semibold text-zinc-950">Product Categories &amp; Taxonomy</h2>
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200 tabular-nums">
+                {categories.length}
               </span>
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-700">
-              <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
+            <table className="w-full text-left text-xs text-zinc-700">
+              <thead className="bg-zinc-50 border-b border-zinc-200 uppercase font-semibold text-[10px] tracking-wider text-zinc-500">
                 <tr>
                   <th className="py-3.5 px-4 w-16">Sr. No.</th>
                   <th className="py-3.5 px-6">Image</th>
@@ -452,7 +471,7 @@ export const CategoriesBrandsPage: React.FC = () => {
 
       {/* Brands View */}
       {activeTab === 'brands' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-xl border border-zinc-200/90 overflow-hidden">
           {/* Subheader */}
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
             <div className="flex items-center gap-2.5">
@@ -568,10 +587,19 @@ export const CategoriesBrandsPage: React.FC = () => {
 
       {/* Category Create/Edit Modal */}
       {catModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          onClick={() => !isCatSubmitting && setCatModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="category-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-lg text-slate-900">
+              <h3 id="category-modal-title" className="font-bold text-lg text-slate-900">
                 {editingCatId ? 'Edit Category' : 'Create Showroom Category'}
               </h3>
               <button
@@ -710,10 +738,19 @@ export const CategoriesBrandsPage: React.FC = () => {
 
       {/* Brand Create/Edit Modal */}
       {brandModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          onClick={() => !isBrandSubmitting && setBrandModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="brand-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-slate-200 shadow-2xl"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-lg text-slate-900">
+              <h3 id="brand-modal-title" className="font-bold text-lg text-slate-900">
                 {editingBrandId ? 'Edit Brand' : 'Register Manufacturer Brand'}
               </h3>
               <button

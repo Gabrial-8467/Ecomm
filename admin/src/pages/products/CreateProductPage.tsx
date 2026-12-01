@@ -199,49 +199,429 @@ export const CreateProductPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-5xl space-y-8 pb-16">
-      <div className="flex items-center gap-4">
-        <Link to="/products" className="p-2 text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors">
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Create Showroom Product</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Define product specifications, variants, and initial physical inventory
-          </p>
+    <div className="w-full max-w-6xl space-y-6 pb-12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200">
+        <div className="flex items-center gap-3.5">
+          <Link
+            to="/products"
+            className="p-2 text-zinc-500 hover:text-zinc-950 bg-white border border-zinc-200 rounded-lg hover:bg-zinc-50 transition-colors"
+            aria-label="Back to products"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
+              Create Showroom Product
+            </h1>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Define specifications, product photos, SKU variants, and initial warehouse inventory
+            </p>
+          </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-8">
-        {/* 1. Basic Information */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
-          <h2 className="text-base font-bold text-slate-900 pb-3 border-b border-slate-100">
-            1. Basic Information
-          </h2>
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Main Content (8 cols) */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* 1. Basic Information */}
+          <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 space-y-4">
+            <h2 className="text-sm font-semibold text-zinc-950 pb-3 border-b border-zinc-100">
+              Product Details
+            </h2>
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-              Product Title
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Royal 3-Door Solid Wood Wardrobe Almirah"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full text-sm px-4 py-2.5 bg-slate-50 border border-slate-300 text-slate-900 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white transition-all"
-            />
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">
+                Product Title *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Royal 3-Door Solid Wood Wardrobe Almirah"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full text-sm px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white transition-colors"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">
+                Short Description (Card Subtitle)
+              </label>
+              <input
+                type="text"
+                placeholder="Brief highlighted benefit (e.g. 5-Star AI Inverter with 100% Copper Condenser)"
+                value={shortDescription}
+                onChange={(e) => setShortDescription(e.target.value)}
+                className="w-full text-sm px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white transition-colors"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">
+                Detailed Description
+              </label>
+              <textarea
+                rows={4}
+                placeholder="Full showroom product overview, craftsmanship, dimensions and details..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full text-sm p-3.5 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white transition-colors"
+              />
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* 2. Variants & Inventory (Mandatory) */}
+          <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-950 flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-amber-600" />
+                  <span>Variants &amp; Warehouse Stock</span>
+                </h2>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Each option has an independent SKU, price, and tracked stock count
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddVariant}
+                className="px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded-lg text-xs font-semibold flex items-center gap-1 border border-zinc-200 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Variant
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {variants.map((v, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 bg-zinc-50/80 rounded-xl border border-zinc-200/80 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-zinc-700 uppercase tracking-wider">
+                      Variant #{idx + 1}
+                    </span>
+                    {variants.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVariant(idx)}
+                        className="text-zinc-400 hover:text-rose-600 p-1 rounded-md hover:bg-rose-50 transition-colors cursor-pointer"
+                        aria-label={`Remove variant ${idx + 1}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-zinc-600 mb-1">
+                        Variant Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Walnut Finish"
+                        value={v.name}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].name = e.target.value;
+                          setVariants(copy);
+                        }}
+                        className="w-full text-xs px-3 py-2 bg-white border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-zinc-600 mb-1">
+                        SKU *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. ALM-ROYAL-01"
+                        value={v.sku}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].sku = e.target.value.toUpperCase();
+                          setVariants(copy);
+                        }}
+                        className="w-full text-xs px-3 py-2 bg-white border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-zinc-600 mb-1">
+                        Selling Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        value={v.price}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].price = Number(e.target.value);
+                          setVariants(copy);
+                        }}
+                        className="w-full text-xs px-3 py-2 bg-white border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-zinc-600 mb-1">
+                        Compare MRP (₹)
+                      </label>
+                      <input
+                        type="number"
+                        placeholder="Original MRP"
+                        value={v.compareAtPrice || ''}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].compareAtPrice = e.target.value ? Number(e.target.value) : undefined;
+                          setVariants(copy);
+                        }}
+                        className="w-full text-xs px-3 py-2 bg-white border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 tabular-nums"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-zinc-600 mb-1">
+                        Initial Stock
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={v.initialStock}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].initialStock = Number(e.target.value);
+                          setVariants(copy);
+                        }}
+                        className="w-full text-xs px-3 py-2 bg-white border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 tabular-nums"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase text-zinc-600 mb-1">
+                        Low Stock Limit
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        value={v.lowStockThreshold}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].lowStockThreshold = Number(e.target.value);
+                          setVariants(copy);
+                        }}
+                        className="w-full text-xs px-3 py-2 bg-white border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 tabular-nums"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. Dynamic Specifications */}
+          <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-950">Specifications</h2>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Dimensions, wood finish, BEE energy stars, warranty terms
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddSpec}
+                className="px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded-lg text-xs font-semibold flex items-center gap-1 border border-zinc-200 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Spec
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {specs.map((s, idx) => (
+                <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <input
+                    type="text"
+                    placeholder="Group (e.g. Dimensions)"
+                    value={s.groupName}
+                    onChange={(e) => {
+                      const copy = [...specs];
+                      copy[idx].groupName = e.target.value;
+                      setSpecs(copy);
+                    }}
+                    className="sm:col-span-4 text-xs px-3 py-2 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Name (e.g. Height)"
+                    value={s.name}
+                    onChange={(e) => {
+                      const copy = [...specs];
+                      copy[idx].name = e.target.value;
+                      setSpecs(copy);
+                    }}
+                    className="sm:col-span-3 text-xs px-3 py-2 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Value (e.g. 6.5 Feet)"
+                    value={s.value}
+                    onChange={(e) => {
+                      const copy = [...specs];
+                      copy[idx].value = e.target.value;
+                      setSpecs(copy);
+                    }}
+                    className="sm:col-span-4 text-xs px-3 py-2 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveSpec(idx)}
+                    className="sm:col-span-1 p-2 text-zinc-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors flex items-center justify-center cursor-pointer"
+                    aria-label={`Remove specification ${idx + 1}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. Images */}
+          <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-950 flex items-center gap-2">
+                  <ImageIcon className="w-4 h-4 text-amber-600" />
+                  <span>Product Media</span>
+                </h2>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Upload high-resolution photos or paste external CDN URLs
+                </p>
+              </div>
+              <label className="cursor-pointer px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                {isUploading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <UploadCloud className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                <span>{isUploading ? 'Uploading...' : 'Upload Photos'}</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  disabled={isUploading}
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="url"
+                placeholder="Or paste image URL (Cloudinary / CDN)..."
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                className="flex-1 text-xs px-3.5 py-2 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
+              />
+              <button
+                type="button"
+                onClick={handleAddImage}
+                className="px-4 py-2 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold rounded-lg border border-zinc-200 transition-colors cursor-pointer"
+              >
+                Add URL
+              </button>
+            </div>
+
+            <div className="flex gap-3 flex-wrap">
+              {images.map((img, idx) => (
+                <div
+                  key={idx}
+                  className="relative w-24 h-24 rounded-xl overflow-hidden border border-zinc-200 group"
+                >
+                  <img src={img} alt="preview" className="w-full h-full object-cover" />
+                  {idx === 0 && (
+                    <span className="absolute bottom-1 left-1 bg-zinc-950/90 text-amber-400 text-[9px] font-semibold px-1.5 py-0.5 rounded">
+                      Primary
+                    </span>
+                  )}
+                  {images.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setImages(images.filter((_, i) => i !== idx))}
+                      className="absolute top-1 right-1 w-5 h-5 bg-zinc-950/80 text-white rounded-full hover:bg-rose-600 transition-colors text-[10px] flex items-center justify-center cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Sidebar (4 cols) */}
+        <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+          {/* Publish Card */}
+          <div className="bg-white border border-zinc-200 rounded-xl p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-zinc-950 pb-3 border-b border-zinc-100">
+              Publish &amp; Visibility
+            </h2>
+
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                Category
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">
+                Storefront Status
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as 'DRAFT' | 'ACTIVE')}
+                className="w-full text-xs font-medium px-3 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
+              >
+                <option value="ACTIVE">Active (Live on Storefront)</option>
+                <option value="DRAFT">Draft (Hidden from Customers)</option>
+              </select>
+            </div>
+
+            <div className="pt-2 space-y-2.5">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold rounded-lg text-xs transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {isSubmitting ? 'Creating Product...' : 'Save & Publish Product'}
+              </button>
+              <Link
+                to="/products"
+                className="block w-full py-2 text-center bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 font-semibold rounded-lg text-xs transition-colors"
+              >
+                Cancel
+              </Link>
+            </div>
+          </div>
+
+          {/* Organization Card */}
+          <div className="bg-white border border-zinc-200 rounded-xl p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-zinc-950 pb-3 border-b border-zinc-100">
+              Organization
+            </h2>
+
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">
+                Category *
               </label>
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 text-slate-900 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white"
+                className="w-full text-xs font-medium px-3 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -252,11 +632,13 @@ export const CreateProductPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Brand</label>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">
+                Brand
+              </label>
               <select
                 value={brandId}
                 onChange={(e) => setBrandId(e.target.value)}
-                className="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 text-slate-900 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white"
+                className="w-full text-xs font-medium px-3 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
               >
                 <option value="">Showroom Handcrafted / In-House</option>
                 {brands.map((b) => (
@@ -266,357 +648,30 @@ export const CreateProductPage: React.FC = () => {
                 ))}
               </select>
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-              Short Description (Card Subtitle)
-            </label>
-            <input
-              type="text"
-              placeholder="Brief highlighted benefit (e.g. 5-Star AI Inverter with 100% Copper Condenser)"
-              value={shortDescription}
-              onChange={(e) => setShortDescription(e.target.value)}
-              className="w-full text-sm px-4 py-2.5 bg-slate-50 border border-slate-300 text-slate-900 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white transition-all"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-              Detailed Description
-            </label>
-            <textarea
-              rows={4}
-              placeholder="Full showroom product overview, craftsmanship, dimensions and details..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full text-sm p-3 bg-slate-50 border border-slate-300 text-slate-900 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white transition-all"
-            />
-          </div>
-
-          <div className="flex gap-6 pt-2">
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isFeatured}
-                onChange={(e) => setIsFeatured(e.target.checked)}
-                className="w-4 h-4 rounded text-amber-600 border-slate-300 focus:ring-amber-500"
-              />
-              Mark as Featured Product
-            </label>
-
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isBestSeller}
-                onChange={(e) => setIsBestSeller(e.target.checked)}
-                className="w-4 h-4 rounded text-amber-600 border-slate-300 focus:ring-amber-500"
-              />
-              Mark as Best Seller
-            </label>
-          </div>
-        </div>
-
-        {/* 2. Variants & Inventory (Mandatory) */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-amber-600" />
-                2. Product Variants & Physical Inventory
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Each option has an independent SKU, price, and tracked stock quantity
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleAddVariant}
-              className="px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-amber-200 transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Variant
-            </button>
-          </div>
-
-          <div className="space-y-4">
-            {variants.map((v, idx) => (
-              <div
-                key={idx}
-                className="p-4 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-amber-800 uppercase">
-                    Variant #{idx + 1}
-                  </span>
-                  {variants.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveVariant(idx)}
-                      className="text-slate-400 hover:text-rose-600 p-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                      Variant Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Walnut Finish or 253 Litres"
-                      value={v.name}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].name = e.target.value;
-                        setVariants(copy);
-                      }}
-                      className="w-full text-xs px-3 py-2 bg-white border border-slate-300 text-slate-900 rounded-lg focus:outline-none focus:border-amber-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                      SKU (Unique Identifier)
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. ALM-ROYAL-01"
-                      value={v.sku}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].sku = e.target.value.toUpperCase();
-                        setVariants(copy);
-                      }}
-                      className="w-full text-xs px-3 py-2 bg-white border border-slate-300 text-slate-900 rounded-lg focus:outline-none focus:border-amber-600 font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                      Selling Price (₹)
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min={1}
-                      value={v.price}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].price = Number(e.target.value);
-                        setVariants(copy);
-                      }}
-                      className="w-full text-xs px-3 py-2 bg-white border border-slate-300 text-slate-900 rounded-lg focus:outline-none focus:border-amber-600"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                      Compare Price (₹)
-                    </label>
-                    <input
-                      type="number"
-                      placeholder="Original MRP"
-                      value={v.compareAtPrice || ''}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].compareAtPrice = e.target.value ? Number(e.target.value) : undefined;
-                        setVariants(copy);
-                      }}
-                      className="w-full text-xs px-3 py-2 bg-white border border-slate-300 text-slate-900 rounded-lg focus:outline-none focus:border-amber-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                      Initial Physical Stock
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      value={v.initialStock}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].initialStock = Number(e.target.value);
-                        setVariants(copy);
-                      }}
-                      className="w-full text-xs px-3 py-2 bg-white border border-slate-300 text-slate-900 rounded-lg focus:outline-none focus:border-amber-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                      Low Stock Threshold
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min={1}
-                      value={v.lowStockThreshold}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].lowStockThreshold = Number(e.target.value);
-                        setVariants(copy);
-                      }}
-                      className="w-full text-xs px-3 py-2 bg-white border border-slate-300 text-slate-900 rounded-lg focus:outline-none focus:border-amber-600"
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* 3. Dynamic Specifications */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">3. Dynamic Key-Value Specifications</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Add dimensions, wood type, BEE energy stars, warranty terms
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleAddSpec}
-              className="px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-amber-200 transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Spec
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            {specs.map((s, idx) => (
-              <div key={idx} className="flex items-center gap-2">
+            <div className="pt-2 border-t border-zinc-100 space-y-2.5">
+              <label className="flex items-center gap-2.5 text-xs font-medium text-zinc-700 cursor-pointer">
                 <input
-                  type="text"
-                  placeholder="Group (e.g. Dimensions)"
-                  value={s.groupName}
-                  onChange={(e) => {
-                    const copy = [...specs];
-                    copy[idx].groupName = e.target.value;
-                    setSpecs(copy);
-                  }}
-                  className="w-1/3 text-xs px-3 py-2 bg-slate-50 border border-slate-300 text-slate-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
+                  type="checkbox"
+                  checked={isFeatured}
+                  onChange={(e) => setIsFeatured(e.target.checked)}
+                  className="w-4 h-4 rounded text-amber-600 border-zinc-300 focus:ring-amber-500"
                 />
-                <input
-                  type="text"
-                  placeholder="Name (e.g. Height)"
-                  value={s.name}
-                  onChange={(e) => {
-                    const copy = [...specs];
-                    copy[idx].name = e.target.value;
-                    setSpecs(copy);
-                  }}
-                  className="w-1/3 text-xs px-3 py-2 bg-slate-50 border border-slate-300 text-slate-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
-                />
-                <input
-                  type="text"
-                  placeholder="Value (e.g. 6.5 Feet)"
-                  value={s.value}
-                  onChange={(e) => {
-                    const copy = [...specs];
-                    copy[idx].value = e.target.value;
-                    setSpecs(copy);
-                  }}
-                  className="w-1/3 text-xs px-3 py-2 bg-slate-50 border border-slate-300 text-slate-900 rounded-lg focus:outline-none focus:border-amber-600 focus:bg-white"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveSpec(idx)}
-                  className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
+                <span>Mark as Featured Product</span>
+              </label>
 
-        {/* 4. Images */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <ImageIcon className="w-4 h-4 text-amber-600" />
-                4. Product Photos
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Upload images directly from your device or paste existing image URLs
-              </p>
+              <label className="flex items-center gap-2.5 text-xs font-medium text-zinc-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isBestSeller}
+                  onChange={(e) => setIsBestSeller(e.target.checked)}
+                  className="w-4 h-4 rounded text-amber-600 border-zinc-300 focus:ring-amber-500"
+                />
+                <span>Mark as Best Seller</span>
+              </label>
             </div>
-            <label className="cursor-pointer px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-amber-200 transition-colors">
-              {isUploading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-700" />
-              ) : (
-                <UploadCloud className="w-3.5 h-3.5 text-amber-700" />
-              )}
-              <span>{isUploading ? 'Uploading...' : 'Upload Photos'}</span>
-              <input
-                type="file"
-                multiple
-                accept="image/*"
-                disabled={isUploading}
-                onChange={handleFileUpload}
-                className="hidden"
-              />
-            </label>
-          </div>
-
-          <div className="flex gap-2">
-            <input
-              type="url"
-              placeholder="Or paste image URL (Cloudinary / CDN / web)..."
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              className="flex-1 text-xs px-3.5 py-2.5 bg-slate-50 border border-slate-300 text-slate-900 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white"
-            />
-            <button
-              type="button"
-              onClick={handleAddImage}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl border border-slate-200 transition-colors"
-            >
-              Add URL
-            </button>
-          </div>
-
-          <div className="flex gap-3 flex-wrap">
-            {images.map((img, idx) => (
-              <div key={idx} className="relative w-24 h-24 rounded-xl overflow-hidden border border-slate-200 shadow-2xs group">
-                <img src={img} alt="preview" className="w-full h-full object-cover" />
-                {idx === 0 && (
-                  <span className="absolute bottom-1 left-1 bg-amber-600 text-white text-[9px] font-bold px-1.5 rounded">
-                    Primary
-                  </span>
-                )}
-                {images.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setImages(images.filter((_, i) => i !== idx))}
-                    className="absolute top-1 right-1 p-1 bg-black/70 text-white rounded-full hover:bg-rose-600 transition-colors"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            ))}
           </div>
         </div>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full py-4 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-sm transition-all shadow-xs disabled:opacity-50"
-        >
-          {isSubmitting ? 'Creating Product & Initializing Stock...' : 'Save & Publish Product'}
-        </button>
       </form>
     </div>
   );

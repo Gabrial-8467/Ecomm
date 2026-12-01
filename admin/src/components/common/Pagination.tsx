@@ -91,8 +91,8 @@ export const Pagination: React.FC<PaginationProps> = ({
 
   const containerClass =
     variant === 'card'
-      ? 'bg-white rounded-2xl border border-slate-200 px-5 py-3.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600'
-      : 'px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600';
+      ? 'bg-white rounded-xl border border-zinc-200/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-zinc-600'
+      : 'px-4 py-3 border-t border-zinc-200/80 bg-zinc-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-zinc-600';
 
   return (
     <div className={containerClass}>
@@ -154,8 +154,8 @@ export const Pagination: React.FC<PaginationProps> = ({
               onClick={() => onPageChange(entry)}
               className={`min-w-8 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
                 entry === safePage
-                  ? 'bg-amber-600 border-amber-600 text-white shadow-2xs'
-                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                  ? 'bg-zinc-900 border-zinc-900 text-white'
+                  : 'bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-100'
               }`}
             >
               {entry}

@@ -3,12 +3,14 @@ import { api } from '../../services/api/client.js';
 import { Coupon } from '../../types/index.js';
 import { Pagination, paginateItems } from '../../components/common/Pagination.js';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
+import { ErrorBanner } from '../../components/common/ErrorBanner.js';
 import { TicketPercent, Plus, Trash2, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const CouponsPage: React.FC = () => {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(9);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -32,11 +34,13 @@ export const CouponsPage: React.FC = () => {
 
   async function fetchCoupons() {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const response = await api.get('/coupons');
       setCoupons(response.data?.data || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load coupons:', err);
+      setLoadError(err.response?.data?.error?.message || 'Failed to load promo coupons');
     } finally {
       setIsLoading(false);
     }
@@ -141,22 +145,34 @@ export const CouponsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Coupons & Promotions</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Create percentage or flat discount promo codes for showroom marketing
+          <h1 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
+            Coupons &amp; Promos
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Create percentage or flat discount promo codes for showroom campaigns
           </p>
         </div>
 
         {!isFormOpen && (
           <button
+            type="button"
             onClick={openCreateForm}
-            className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 w-fit"
+            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 w-fit cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5 text-amber-400" />
             <span>Create Promo Coupon</span>
           </button>
         )}
       </div>
+
+      {loadError && (
+        <ErrorBanner
+          title="Could not load coupons"
+          message={loadError}
+          onRetry={fetchCoupons}
+          isRetrying={isLoading}
+        />
+      )}
 
       {isFormOpen && (
         <form onSubmit={handleSubmit} className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
@@ -299,24 +315,26 @@ export const CouponsPage: React.FC = () => {
       </div>
 
       {/* Coupons Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {coupons.length === 0 ? (
-          <div className="col-span-full bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-400">
-            <TicketPercent className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm font-semibold text-slate-600">No active coupons</p>
-            <p className="text-xs text-slate-400 mt-1">Create a promotional code to attract showroom customers.</p>
+          <div className="col-span-full bg-white border border-zinc-200 rounded-xl p-12 text-center text-zinc-400">
+            <TicketPercent className="w-8 h-8 text-zinc-300 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-zinc-700">No active coupons</p>
+            <p className="text-xs text-zinc-400 mt-1">
+              Create a promotional code to attract showroom customers.
+            </p>
           </div>
         ) : (
           paginateItems(coupons, page, pageSize).pagedItems.map((coupon) => (
             <div
               key={coupon.id}
-              className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs hover:border-amber-300 transition-all group flex flex-col justify-between"
+              className="bg-white border border-zinc-200 rounded-xl overflow-hidden hover:border-zinc-300 transition-colors group flex flex-col justify-between"
             >
-              <div>
+              <div className="p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center font-bold shrink-0">
-                      <TicketPercent className="w-5 h-5 text-amber-700" />
+                    <div className="w-9 h-9 rounded-lg bg-zinc-900 text-amber-400 flex items-center justify-center shrink-0">
+                      <TicketPercent className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
@@ -371,9 +389,9 @@ export const CouponsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-medium text-slate-500 bg-slate-50/60 -mx-5 -mb-5 px-5 py-3 rounded-b-2xl">
+              <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-[11px] font-medium text-zinc-500 bg-zinc-50/80 px-5 py-3 tabular-nums">
                 <span>Usage Redemptions:</span>
-                <span className="font-bold text-slate-800 font-mono">
+                <span className="font-semibold text-zinc-900 font-mono">
                   {coupon.usedCount} / {coupon.usageLimit ? coupon.usageLimit : '∞ Unlimited'}
                 </span>
               </div>

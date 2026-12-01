@@ -9,7 +9,10 @@ import {
   getSerialNumber,
 } from '../../components/common/Pagination.js';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
-import { Plus, Trash2, MapPin, Edit2, TrendingUp, Search, X } from 'lucide-react';
+import { ErrorBanner } from '../../components/common/ErrorBanner.js';
+import { SearchInput } from '../../components/common/SearchInput.js';
+import { useEscapeKey } from '../../hooks/useEscapeKey.js';
+import { Plus, Trash2, MapPin, Edit2, TrendingUp, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface UnserviceablePincodeDemand {
@@ -29,6 +32,8 @@ export const DeliveryZonesPage: React.FC = () => {
 
   const [zones, setZones] = useState<DeliveryZone[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [zonesError, setZonesError] = useState<string | null>(null);
+  const [demandsError, setDemandsError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(9);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -64,6 +69,8 @@ export const DeliveryZonesPage: React.FC = () => {
   const [estimatedDays, setEstimatedDays] = useState(2);
   const [isActive, setIsActive] = useState(true);
 
+  useEscapeKey(Boolean(assignModalDemand) && !isAssigning, () => setAssignModalDemand(null));
+
   useEffect(() => {
     fetchZones();
     fetchDemands(1);
@@ -71,11 +78,13 @@ export const DeliveryZonesPage: React.FC = () => {
 
   async function fetchZones() {
     setIsLoading(true);
+    setZonesError(null);
     try {
       const response = await api.get('/delivery/zones?includeInactive=true');
       setZones(response.data?.data || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load delivery zones:', err);
+      setZonesError(err.response?.data?.error?.message || 'Failed to load delivery zones');
     } finally {
       setIsLoading(false);
     }
@@ -83,6 +92,7 @@ export const DeliveryZonesPage: React.FC = () => {
 
   async function fetchDemands(targetPage = 1, limit = demandPagination.limit, searchOverride?: string) {
     setDemandsLoading(true);
+    setDemandsError(null);
     try {
       const effectiveSearch = searchOverride !== undefined ? searchOverride : demandSearch;
       const params: Record<string, any> = { page: targetPage, limit };
@@ -95,8 +105,9 @@ export const DeliveryZonesPage: React.FC = () => {
       } else {
         setDemandPagination((prev) => ({ ...prev, page: targetPage, limit }));
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load unserviceable pincode demands:', err);
+      setDemandsError(err.response?.data?.error?.message || 'Failed to load expansion demand list');
     } finally {
       setDemandsLoading(false);
     }
@@ -257,22 +268,34 @@ export const DeliveryZonesPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Local Delivery Zones</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Configure serviceable PIN codes, minimum order thresholds, and delivery charges
+          <h1 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
+            Local Delivery Zones
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Configure serviceable PIN codes, order minimums, delivery fees, and expansion demand
           </p>
         </div>
 
         {!isFormOpen && (
           <button
+            type="button"
             onClick={openCreateForm}
-            className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 w-fit"
+            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 w-fit cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5 text-amber-400" />
             <span>Add Delivery Zone</span>
           </button>
         )}
       </div>
+
+      {zonesError && (
+        <ErrorBanner
+          title="Could not load delivery zones"
+          message={zonesError}
+          onRetry={fetchZones}
+          isRetrying={isLoading}
+        />
+      )}
 
       {isFormOpen && (
         <form onSubmit={handleSubmit} className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
@@ -412,24 +435,26 @@ export const DeliveryZonesPage: React.FC = () => {
       </div>
 
       {/* Zones Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {zones.length === 0 ? (
-          <div className="col-span-full bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-400">
-            <MapPin className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm font-semibold text-slate-600">No delivery zones configured</p>
-            <p className="text-xs text-slate-400 mt-1">Add local PIN codes and delivery charges to enable dispatch.</p>
+          <div className="col-span-full bg-white border border-zinc-200 rounded-xl p-12 text-center text-zinc-400">
+            <MapPin className="w-8 h-8 text-zinc-300 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-zinc-700">No delivery zones configured</p>
+            <p className="text-xs text-zinc-400 mt-1">
+              Add local PIN codes and delivery charges to enable dispatch.
+            </p>
           </div>
         ) : (
           paginateItems(zones, page, pageSize).pagedItems.map((zone) => (
             <div
               key={zone.id}
-              className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs hover:border-amber-300 transition-all group flex flex-col justify-between"
+              className="bg-white border border-zinc-200 rounded-xl overflow-hidden hover:border-zinc-300 transition-colors flex flex-col justify-between"
             >
-              <div>
+              <div className="p-5 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center font-bold shrink-0">
-                      <MapPin className="w-5 h-5 text-amber-700" />
+                    <div className="w-9 h-9 rounded-lg bg-zinc-900 text-amber-400 flex items-center justify-center shrink-0">
+                      <MapPin className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
@@ -488,9 +513,9 @@ export const DeliveryZonesPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-medium text-slate-600 bg-slate-50/60 -mx-5 -mb-5 px-5 py-3 rounded-b-2xl">
-                <span>Fee: <strong className="text-slate-900 font-bold">₹{Number(zone.deliveryCharge)}</strong></span>
-                <span>Min Order: <strong className="text-slate-900 font-bold">₹{Number(zone.minimumOrder).toLocaleString('en-IN')}</strong></span>
+              <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-xs font-medium text-zinc-600 bg-zinc-50/80 px-5 py-3 tabular-nums">
+                <span>Fee: <strong className="text-zinc-950 font-semibold">₹{Number(zone.deliveryCharge)}</strong></span>
+                <span>Min Order: <strong className="text-zinc-950 font-semibold">₹{Number(zone.minimumOrder).toLocaleString('en-IN')}</strong></span>
               </div>
             </div>
           ))
@@ -543,18 +568,29 @@ export const DeliveryZonesPage: React.FC = () => {
               e.preventDefault();
               fetchDemands(1);
             }}
-            className="relative w-full sm:w-72"
+            className="w-full sm:w-72"
           >
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search PIN, city, or state..."
+            <SearchInput
               value={demandSearch}
-              onChange={(e) => setDemandSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-amber-600"
+              onChange={(val) => {
+                setDemandSearch(val);
+                if (val === '') fetchDemands(1, demandPagination.limit, '');
+              }}
+              placeholder="Search PIN, city, or state..."
             />
           </form>
         </div>
+
+        {demandsError && (
+          <div className="p-4 border-b border-slate-100">
+            <ErrorBanner
+              title="Could not load expansion demand"
+              message={demandsError}
+              onRetry={() => fetchDemands(demandPagination.page)}
+              isRetrying={demandsLoading}
+            />
+          </div>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-700">
@@ -675,12 +711,15 @@ export const DeliveryZonesPage: React.FC = () => {
           onClick={() => !isAssigning && setAssignModalDemand(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="assign-pincode-title"
             className="bg-white rounded-3xl max-w-md w-full p-6 space-y-5 border border-slate-200 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 id="assign-pincode-title" className="text-base font-bold text-slate-900">
                   Expand Delivery to PIN {assignModalDemand.pincode}
                 </h3>
                 {(assignModalDemand.city || assignModalDemand.state) && (

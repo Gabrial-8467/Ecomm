@@ -4,9 +4,11 @@ import { api } from '../../services/api/client.js';
 import { Product } from '../../types/index.js';
 import { Pagination, PaginationMeta, getSerialNumber } from '../../components/common/Pagination.js';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
+import { ErrorBanner } from '../../components/common/ErrorBanner.js';
+import { SearchInput } from '../../components/common/SearchInput.js';
+import { useEscapeKey } from '../../hooks/useEscapeKey.js';
 import {
   Plus,
-  Search,
   Trash2,
   Eye,
   UploadCloud,
@@ -49,6 +51,7 @@ export const ProductsListPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [pagination, setPagination] = useState<PaginationMeta>({
     total: 0,
     page: 1,
@@ -67,12 +70,15 @@ export const ProductsListPage: React.FC = () => {
   const [deactivateTarget, setDeactivateTarget] = useState<{ id: string; name: string } | null>(null);
   const [isDeactivating, setIsDeactivating] = useState(false);
 
+  useEscapeKey(bulkModalOpen && !isImporting, () => resetBulkModal());
+
   useEffect(() => {
     fetchProducts(1);
   }, [statusFilter]);
 
   async function fetchProducts(page = 1, searchOverride?: string, limit = pagination.limit) {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const effectiveSearch = searchOverride !== undefined ? searchOverride : search;
       const params: Record<string, any> = { page, limit };
@@ -86,8 +92,9 @@ export const ProductsListPage: React.FC = () => {
       } else {
         setPagination((prev) => ({ ...prev, page, limit }));
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load products:', err);
+      setLoadError(err.response?.data?.error?.message || 'Failed to load products. Please retry.');
     } finally {
       setIsLoading(false);
     }
@@ -226,108 +233,119 @@ export const ProductsListPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Products & Variants</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Manage showroom furniture, electronics, specifications, and SKU prices
+          <h1 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
+            Products &amp; SKUs
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Manage showroom furniture, electronics, specifications, and SKU pricing
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => setBulkModalOpen(true)}
-            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-200 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
-            <UploadCloud className="w-4 h-4 text-slate-600" />
+            <UploadCloud className="w-3.5 h-3.5 text-zinc-600" />
             <span>Bulk Excel Import</span>
           </button>
 
           <Link
             to="/products/create"
-            className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 w-fit"
+            className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 w-fit"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5 text-amber-400" />
             <span>Add New Product</span>
           </Link>
         </div>
       </div>
 
-      {/* Filters Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-4 justify-between">
-        <form onSubmit={handleSearch} className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search by product name, SKU or keyword..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 text-sm text-slate-900 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 focus:bg-white transition-all"
-          />
-        </form>
+      {loadError && (
+        <ErrorBanner
+          title="Could not load product catalog"
+          message={loadError}
+          onRetry={() => fetchProducts(pagination.page)}
+          isRetrying={isLoading}
+        />
+      )}
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 px-3.5 py-2 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white"
-        >
-          <option value="">All Statuses</option>
-          <option value="ACTIVE">Active (In Store)</option>
-          <option value="DRAFT">Draft</option>
-          <option value="INACTIVE">Deactivated</option>
-        </select>
-      </div>
+      {/* Unified Catalog Card */}
+      <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
+        {/* Integrated Toolbar */}
+        <div className="p-4 border-b border-zinc-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1 bg-zinc-100 p-1 rounded-lg border border-zinc-200/70 w-fit">
+            {[
+              { label: 'All', value: '' },
+              { label: 'Active', value: 'ACTIVE' },
+              { label: 'Draft', value: 'DRAFT' },
+              { label: 'Inactive', value: 'INACTIVE' },
+            ].map((tab) => {
+              const isActive = statusFilter === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.value)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-white text-zinc-950 font-semibold shadow-2xs'
+                      : 'text-zinc-600 hover:text-zinc-950'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
 
-      {/* Table Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs">
-        {/* Table Subheader Summary */}
-        <div className="px-6 py-3.5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-slate-500 font-semibold">
-            <span>Catalog Items:</span>
-            <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-bold text-slate-800 text-[11px]">
-              {products.length} products listed
+          <div className="flex items-center gap-3 flex-1 lg:max-w-md justify-end">
+            <form onSubmit={handleSearch} className="flex-1">
+              <SearchInput
+                value={search}
+                onChange={(val) => {
+                  setSearch(val);
+                  if (val === '') fetchProducts(1, '');
+                }}
+                placeholder="Search by product name, SKU or keyword..."
+              />
+            </form>
+            <span className="text-xs text-zinc-500 font-medium tabular-nums shrink-0">
+              <strong className="text-zinc-900">{products.length}</strong> items
             </span>
           </div>
-          {search && (
-            <button
-              onClick={() => {
-                setSearch('');
-                fetchProducts(1, '');
-              }}
-              className="text-amber-800 hover:underline text-[11px] font-semibold"
-            >
-              Clear search filter
-            </button>
-          )}
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-700">
-            <thead className="bg-slate-50/80 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
+          <table className="w-full text-left text-xs text-zinc-700">
+            <thead className="bg-zinc-50/90 border-b border-zinc-200 uppercase font-semibold text-[10px] tracking-wider text-zinc-500">
               <tr>
-                <th className="py-3.5 px-4 w-16">Sr. No.</th>
-                <th className="py-3.5 px-6">Product Details</th>
-                <th className="py-3.5 px-6">Variants & SKUs</th>
-                <th className="py-3.5 px-6">Selling Price</th>
-                <th className="py-3.5 px-6">Warehouse Stock</th>
-                <th className="py-3.5 px-6">Status</th>
-                <th className="py-3.5 px-6 text-right">Actions</th>
+                <th className="py-3 px-4 w-12">#</th>
+                <th className="py-3 px-4">Product</th>
+                <th className="py-3 px-4">Variants &amp; SKUs</th>
+                <th className="py-3 px-4">Price</th>
+                <th className="py-3 px-4">Stock</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
+            <tbody className="divide-y divide-zinc-100 font-medium">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                  <td colSpan={7} className="py-16 text-center text-zinc-400">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
-                      <span>Loading showroom catalog...</span>
+                      <div className="w-6 h-6 border-2 border-zinc-900 border-t-amber-500 rounded-full animate-spin" />
+                      <span className="text-zinc-500">Loading showroom catalog...</span>
                     </div>
                   </td>
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
-                    <p className="font-bold text-slate-700 text-sm">No products found</p>
-                    <p className="text-xs text-slate-400 mt-1">Try resetting search filters or add a new showroom item.</p>
+                  <td colSpan={7} className="py-16 text-center text-zinc-400">
+                    <p className="font-semibold text-zinc-700 text-sm">No products found</p>
+                    <p className="text-xs text-zinc-400 mt-1">
+                      Try resetting search filters or add a new showroom item.
+                    </p>
                   </td>
                 </tr>
               ) : (
@@ -342,36 +360,33 @@ export const ProductsListPage: React.FC = () => {
                     0
                   );
 
-                  // Calculate price or price range across variants
-                  const prices = product.variants?.map((v) => Number(v.price)).filter((p) => !isNaN(p) && p > 0) || [];
+                  const prices =
+                    product.variants?.map((v) => Number(v.price)).filter((p) => !isNaN(p) && p > 0) || [];
                   const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
                   const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
 
                   return (
-                    <tr key={product.id} className="hover:bg-amber-50/20 transition-colors group">
-                      <td className="py-4 px-4 font-mono text-slate-500 font-semibold">
+                    <tr key={product.id} className="hover:bg-zinc-50/80 transition-colors group">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-zinc-400">
                         {getSerialNumber(pagination.page, pagination.limit, idx)}
                       </td>
-                      {/* Product Details (Image, Name, Category & Brand) */}
-                      <td className="py-4 px-6">
-                        <Link to={`/products/${product.id}`} className="flex items-center gap-3.5">
+                      <td className="py-3.5 px-4">
+                        <Link to={`/products/${product.id}`} className="flex items-center gap-3">
                           <img
                             src={primaryImage}
                             alt={product.name}
-                            className="w-12 h-12 object-cover rounded-xl bg-slate-100 border border-slate-200 shrink-0 shadow-2xs group-hover:border-amber-500 transition-colors"
+                            className="w-10 h-10 object-cover rounded-lg bg-zinc-100 border border-zinc-200 shrink-0 group-hover:border-zinc-400 transition-colors"
                           />
-                          <div className="space-y-1">
-                            <p className="font-bold text-slate-900 text-sm line-clamp-1 group-hover:text-amber-800 transition-colors">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-zinc-950 text-[13px] line-clamp-1 group-hover:text-amber-700 transition-colors">
                               {product.name}
                             </p>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                              <span className="font-medium text-slate-600">
-                                {product.category?.name || 'General'}
-                              </span>
-                              <span className="text-slate-300">•</span>
-                              <span className="text-slate-500">{product.brand?.name || 'Grand Living'}</span>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 mt-0.5">
+                              <span>{product.category?.name || 'General'}</span>
+                              <span className="text-zinc-300">•</span>
+                              <span>{product.brand?.name || 'Grand Living'}</span>
                               {product.isFeatured && (
-                                <span className="ml-1 px-1.5 py-0.2 bg-amber-50 text-amber-800 border border-amber-200/70 rounded text-[9px] font-bold uppercase tracking-wider">
+                                <span className="px-1.5 py-0.2 bg-amber-50 text-amber-800 border border-amber-200/70 rounded text-[9px] font-semibold uppercase">
                                   Featured
                                 </span>
                               )}
@@ -380,59 +395,54 @@ export const ProductsListPage: React.FC = () => {
                         </Link>
                       </td>
 
-                      {/* Variants & SKUs (SKU chips & variant names, no prices) */}
-                      <td className="py-4 px-6">
+                      <td className="py-3.5 px-4">
                         <div className="space-y-1">
                           {product.variants?.slice(0, 2).map((v) => (
                             <div key={v.id} className="text-[11px] flex items-center gap-1.5">
-                              <span className="font-mono text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-[10px] font-semibold">
+                              <span className="font-mono text-zinc-700 bg-zinc-100 border border-zinc-200 px-1.5 py-0.5 rounded text-[10px] font-semibold">
                                 {v.sku}
                               </span>
-                              <span className="text-slate-600 font-medium truncate max-w-[140px]">
-                                {v.name}
-                              </span>
+                              <span className="text-zinc-600 truncate max-w-[140px]">{v.name}</span>
                             </div>
                           ))}
                           {(product.variants?.length || 0) > 2 && (
-                            <span className="text-[10px] text-amber-800 font-bold block mt-0.5">
+                            <span className="text-[10px] text-amber-700 font-semibold block">
                               +{(product.variants?.length || 0) - 2} more variants
                             </span>
                           )}
                           {(!product.variants || product.variants.length === 0) && (
-                            <span className="text-slate-400 text-xs italic">No variants</span>
+                            <span className="text-zinc-400 text-xs italic">No variants</span>
                           )}
                         </div>
                       </td>
 
-                      {/* Dedicated Selling Price Column */}
-                      <td className="py-4 px-6">
+                      <td className="py-3.5 px-4">
                         {minPrice > 0 ? (
                           <div>
-                            <p className="font-bold text-slate-900 text-sm">
+                            <p className="font-semibold tabular-nums text-zinc-950 text-[13px]">
                               {minPrice === maxPrice
                                 ? `₹${minPrice.toLocaleString('en-IN')}`
                                 : `₹${minPrice.toLocaleString('en-IN')} – ₹${maxPrice.toLocaleString('en-IN')}`}
                             </p>
                             {minPrice !== maxPrice && (
-                              <p className="text-[10px] text-slate-400 mt-0.5">
-                                Across {product.variants?.length} variants
+                              <p className="text-[10px] text-zinc-400 mt-0.5 tabular-nums">
+                                {product.variants?.length} variants
                               </p>
                             )}
                           </div>
                         ) : (
-                          <span className="text-slate-400 text-xs">Unpriced</span>
+                          <span className="text-zinc-400 text-xs">Unpriced</span>
                         )}
                       </td>
 
-                      {/* Warehouse Stock */}
-                      <td className="py-4 px-6">
+                      <td className="py-3.5 px-4">
                         <span
-                          className={`inline-flex items-center gap-1.5 font-bold px-2.5 py-1 rounded-full text-xs ${
+                          className={`inline-flex items-center gap-1.5 font-semibold tabular-nums px-2.5 py-1 rounded-full text-[11px] ${
                             totalAvailable > 5
                               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                               : totalAvailable > 0
-                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                              : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                : 'bg-rose-50 text-rose-800 border border-rose-200'
                           }`}
                         >
                           <span
@@ -440,46 +450,45 @@ export const ProductsListPage: React.FC = () => {
                               totalAvailable > 5
                                 ? 'bg-emerald-500'
                                 : totalAvailable > 0
-                                ? 'bg-amber-500'
-                                : 'bg-rose-500'
+                                  ? 'bg-amber-500'
+                                  : 'bg-rose-500'
                             }`}
                           />
                           <span>{totalAvailable} units</span>
                         </span>
                       </td>
 
-                      {/* Status */}
-                      <td className="py-4 px-6">
+                      <td className="py-3.5 px-4">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
                             product.status === 'ACTIVE'
                               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                              : 'bg-slate-100 text-slate-600 border border-slate-200'
+                              : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
                           }`}
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
-                              product.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-slate-400'
+                              product.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-zinc-400'
                             }`}
                           />
                           <span>{product.status}</span>
                         </span>
                       </td>
 
-                      {/* Actions */}
-                      <td className="py-4 px-6 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
                           <Link
                             to={`/products/${product.id}`}
-                            className="px-3 py-1.5 bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-900 border border-slate-200 hover:border-amber-300 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-2xs"
+                            className="px-3 py-1.5 bg-white hover:bg-zinc-900 text-zinc-700 hover:text-white border border-zinc-200 hover:border-zinc-900 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                             title="Inspect & Edit Product"
                           >
-                            <Eye className="w-3.5 h-3.5 text-slate-500 group-hover:text-amber-800" />
-                            <span>Overview</span>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Edit</span>
                           </Link>
                           <button
+                            type="button"
                             onClick={() => handleDeactivate(product.id, product.name)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+                            className="p-1.5 text-zinc-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
                             title="Deactivate product"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -508,15 +517,26 @@ export const ProductsListPage: React.FC = () => {
 
       {/* Bulk Excel Import Modal */}
       {bulkModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-3xl w-full border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-5 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !isImporting && resetBulkModal()}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bulk-excel-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-3xl w-full border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-5 max-h-[90vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
                   <FileSpreadsheet className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Bulk Excel Product &amp; Inventory Import</h3>
+                  <h3 id="bulk-excel-modal-title" className="text-base font-bold text-slate-900">
+                    Bulk Excel Product &amp; Inventory Import
+                  </h3>
                   <p className="text-xs text-slate-500">
                     Create or update products, prices, and stock quantities using an Excel (.xlsx) workbook
                   </p>
