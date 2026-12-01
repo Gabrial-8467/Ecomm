@@ -7,6 +7,7 @@ import {
   Package,
   Layers,
   Truck,
+  TrendingUp,
   TicketPercent,
   Users,
   LogOut,
@@ -35,6 +36,7 @@ const NAV_GROUPS = [
       { to: '/orders', label: 'Orders & Dispatch', icon: ShoppingBag },
       { to: '/returns', label: 'Returns & Restocks', icon: RotateCcw },
       { to: '/delivery-zones', label: 'Delivery Zones', icon: Truck },
+      { to: '/expansion-demand', label: 'Expansion Demand', icon: TrendingUp },
     ],
   },
   {

@@ -13,6 +13,7 @@ const ROUTE_TITLES: Array<{ prefix: string; section: string; title: string }> = 
   { prefix: '/orders', section: 'Fulfillment', title: 'Orders & Dispatch' },
   { prefix: '/returns', section: 'Fulfillment', title: 'Returns & Restocks' },
   { prefix: '/delivery-zones', section: 'Fulfillment', title: 'Delivery Zones' },
+  { prefix: '/expansion-demand', section: 'Fulfillment', title: 'Expansion Demand' },
   { prefix: '/products/create', section: 'Catalog', title: 'Create Product' },
   { prefix: '/products/', section: 'Catalog', title: 'Edit Product' },
   { prefix: '/products', section: 'Catalog', title: 'Products & SKUs' },

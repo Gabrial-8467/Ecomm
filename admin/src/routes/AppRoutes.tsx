@@ -11,6 +11,7 @@ import { OrdersListPage } from '../pages/orders/OrdersListPage.js';
 import { OrderDetailPage } from '../pages/orders/OrderDetailPage.js';
 import { ReturnsPage } from '../pages/orders/ReturnsPage.js';
 import { DeliveryZonesPage } from '../pages/delivery/DeliveryZonesPage.js';
+import { ExpansionDemandPage } from '../pages/delivery/ExpansionDemandPage.js';
 import { CouponsPage } from '../pages/coupons/CouponsPage.js';
 import { CustomersPage } from '../pages/customers/CustomersPage.js';
 import { CategoriesBrandsPage } from '../pages/categories/CategoriesBrandsPage.js';
@@ -57,6 +58,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/orders/:orderNumber" element={<OrderDetailPage />} />
         <Route path="/returns" element={<ReturnsPage />} />
         <Route path="/delivery-zones" element={<DeliveryZonesPage />} />
+        <Route path="/expansion-demand" element={<ExpansionDemandPage />} />
         <Route path="/coupons" element={<CouponsPage />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/reviews" element={<ReviewsPage />} />
