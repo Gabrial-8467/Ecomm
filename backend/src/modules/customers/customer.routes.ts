@@ -10,5 +10,6 @@ router.use(requireAuth, requireRole('ADMIN', 'STAFF'));
 
 router.get('/', controller.getAll);
 router.get('/:id', controller.getById);
+router.delete('/:id', requireRole('ADMIN'), controller.delete);
 
 export const customerRoutes = router;

@@ -15,6 +15,9 @@ import { CouponsPage } from '../pages/coupons/CouponsPage.js';
 import { CustomersPage } from '../pages/customers/CustomersPage.js';
 import { CategoriesBrandsPage } from '../pages/categories/CategoriesBrandsPage.js';
 import { BannersPage } from '../pages/banners/BannersPage.js';
+import { ReviewsPage } from '../pages/reviews/ReviewsPage.js';
+import { StaffPage } from '../pages/staff/StaffPage.js';
+import { AuditLogsPage } from '../pages/audit/AuditLogsPage.js';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -36,6 +39,9 @@ export const AppRoutes: React.FC = () => {
         <Route path="/delivery-zones" element={<DeliveryZonesPage />} />
         <Route path="/coupons" element={<CouponsPage />} />
         <Route path="/customers" element={<CustomersPage />} />
+        <Route path="/reviews" element={<ReviewsPage />} />
+        <Route path="/staff" element={<StaffPage />} />
+        <Route path="/audit-logs" element={<AuditLogsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { useAuthStore } from '../../store/authStore.js';
@@ -7,7 +7,7 @@ import { Eye, EyeOff } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') || '/';
   const { setUser } = useAuthStore();
 
@@ -25,6 +25,15 @@ export const LoginPage: React.FC = () => {
   const [isResetting, setIsResetting] = useState(false);
   const [resetStep, setResetStep] = useState<'request' | 'set_new'>('request');
 
+  useEffect(() => {
+    const tokenParam = searchParams.get('resetToken');
+    if (tokenParam) {
+      setResetToken(tokenParam);
+      setResetStep('set_new');
+      setForgotModalOpen(true);
+    }
+  }, [searchParams]);
+
   const handleForgotRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotIdentifier.trim()) return;
@@ -34,14 +43,14 @@ export const LoginPage: React.FC = () => {
       const res = await api.post('/auth/forgot-password', {
         identifier: forgotIdentifier.trim(),
       });
-      const token = res.data?.data?.resetToken;
-      if (token) {
-        setResetToken(token);
-        setResetStep('set_new');
-        toast.success('Account verified. Please choose a new secure password.');
-      }
+      setResetToken('');
+      setResetStep('set_new');
+      toast.success(
+        res.data?.message ||
+          'If an account with a registered email exists, reset instructions have been sent.'
+      );
     } catch (err: any) {
-      toast.error(err.response?.data?.error?.message || 'Failed to verify account');
+      toast.error(err.response?.data?.error?.message || 'Failed to request password reset');
     } finally {
       setIsResetting(false);
     }
@@ -49,18 +58,27 @@ export const LoginPage: React.FC = () => {
 
   const handleResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetToken || !newPassword.trim()) return;
+    if (!resetToken.trim() || !newPassword.trim()) return;
 
     setIsResetting(true);
     try {
       await api.post('/auth/reset-password', {
-        resetToken,
+        resetToken: resetToken.trim(),
         newPassword: newPassword.trim(),
       });
       toast.success('Password updated successfully. Please sign in with your new password.');
       setForgotModalOpen(false);
       setResetStep('request');
-      setIdentifier(forgotIdentifier.trim());
+      setResetToken('');
+      setNewPassword('');
+      if (searchParams.has('resetToken')) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('resetToken');
+        setSearchParams(nextParams, { replace: true });
+      }
+      if (forgotIdentifier.trim()) {
+        setIdentifier(forgotIdentifier.trim());
+      }
       setPassword('');
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Failed to reset password');
@@ -163,24 +181,6 @@ export const LoginPage: React.FC = () => {
           </button>
         </form>
 
-        <div className="p-3.5 bg-neutral-50 rounded-2xl border border-neutral-200/80 text-xs text-neutral-600 space-y-2">
-          <div className="flex items-center justify-between text-neutral-900 font-semibold text-[11px]">
-            <span>Demo Customer Credentials</span>
-            <span className="text-[10px] text-neutral-400 font-normal">Click to fill</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setIdentifier('customer@example.com');
-              setPassword('Customer@12345');
-            }}
-            className="w-full text-left p-2.5 bg-white hover:bg-neutral-100 rounded-xl border border-neutral-200 transition-colors"
-          >
-            <div className="font-semibold text-neutral-900 text-xs">Rahul Sharma</div>
-            <div className="text-[10px] text-neutral-500 font-mono mt-0.5">customer@example.com • Customer@12345</div>
-          </button>
-        </div>
-
         <div className="pt-2 border-t border-neutral-100 text-center text-xs text-neutral-500">
           Don't have an account yet?{' '}
           <Link to={`/register?redirect=${encodeURIComponent(redirect)}`} className="text-neutral-900 font-semibold hover:underline">
@@ -212,7 +212,7 @@ export const LoginPage: React.FC = () => {
             {resetStep === 'request' ? (
               <form onSubmit={handleForgotRequest} className="space-y-4">
                 <p className="text-xs text-neutral-500 leading-relaxed">
-                  Enter your registered phone number or email address. We'll verify your showroom customer profile.
+                  Enter your registered phone number or email address. If your account has a registered email, we'll send password reset instructions to it.
                 </p>
 
                 <div>
@@ -242,15 +242,29 @@ export const LoginPage: React.FC = () => {
                     disabled={isResetting}
                     className="flex-1 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white font-medium rounded-full text-xs uppercase tracking-wider transition-colors disabled:opacity-50"
                   >
-                    {isResetting ? 'Verifying...' : 'Continue'}
+                    {isResetting ? 'Sending...' : 'Send Reset Email'}
                   </button>
                 </div>
               </form>
             ) : (
               <form onSubmit={handleResetSubmit} className="space-y-4">
-                <p className="text-xs text-neutral-900 bg-neutral-50 p-3 rounded-2xl border border-neutral-200 leading-relaxed font-medium">
-                  Account confirmed for <strong>{forgotIdentifier}</strong>. Please enter your new password below.
+                <p className="text-xs text-neutral-700 bg-neutral-50 p-3 rounded-2xl border border-neutral-200 leading-relaxed">
+                  Check your registered email for the password reset link or token, then enter it below with your new password.
                 </p>
+
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600 mb-1">
+                    Reset Token
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Paste reset token from your email"
+                    value={resetToken}
+                    onChange={(e) => setResetToken(e.target.value)}
+                    className="w-full text-xs font-mono px-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                  />
+                </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600 mb-1">

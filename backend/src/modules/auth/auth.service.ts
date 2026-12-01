@@ -6,6 +6,7 @@ import { AuthRepository } from './auth.repository.js';
 import { RegisterInput, LoginInput, AuthTokens, UserSummary } from './auth.types.js';
 import { prisma } from '../../config/database.js';
 import { ConflictError, UnauthorizedError, ForbiddenError, NotFoundError, BadRequestError } from '../../utils/errors.js';
+import { emailService } from '../notifications/email.service.js';
 
 export class AuthService {
   private authRepo = new AuthRepository();
@@ -216,34 +217,50 @@ export class AuthService {
     };
   }
 
-  async forgotPassword(identifier: string): Promise<{ resetToken: string; message: string }> {
+  async forgotPassword(identifier: string): Promise<{ message: string }> {
+    const genericMessage = 'If an account with a registered email exists, password reset instructions have been sent.';
     const user = await this.authRepo.findByPhoneOrEmail(identifier);
-    if (!user) {
-      throw new NotFoundError('No active account found with this phone number or email address');
+
+    if (!user || user.status !== 'ACTIVE' || user.role !== 'CUSTOMER' || !user.email) {
+      return { message: genericMessage };
     }
 
+    const pwdVersion = user.passwordHash ? user.passwordHash.slice(-12) : 'none';
     const resetToken = jwt.sign(
-      { userId: user.id, purpose: 'PASSWORD_RESET' },
+      { userId: user.id, purpose: 'PASSWORD_RESET', pwdVersion },
       env.JWT_ACCESS_SECRET,
       { expiresIn: '15m' }
     );
 
-    return {
-      resetToken,
-      message: 'Password reset token generated successfully. Valid for 15 minutes.',
-    };
+    await emailService.sendPasswordReset({ name: user.name, email: user.email }, resetToken);
+
+    return { message: genericMessage };
   }
 
   async resetPassword(resetToken: string, newPassword: string): Promise<{ message: string }> {
-    let payload: { userId: string; purpose: string };
+    let payload: { userId: string; purpose: string; pwdVersion?: string };
     try {
-      payload = jwt.verify(resetToken, env.JWT_ACCESS_SECRET) as { userId: string; purpose: string };
+      payload = jwt.verify(resetToken, env.JWT_ACCESS_SECRET) as {
+        userId: string;
+        purpose: string;
+        pwdVersion?: string;
+      };
     } catch {
       throw new BadRequestError('Invalid or expired password reset token');
     }
 
     if (payload.purpose !== 'PASSWORD_RESET') {
       throw new BadRequestError('Invalid reset token purpose');
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: payload.userId } });
+    if (!user || user.status !== 'ACTIVE') {
+      throw new BadRequestError('Invalid or expired password reset token');
+    }
+
+    const currentPwdVersion = user.passwordHash ? user.passwordHash.slice(-12) : 'none';
+    if (payload.pwdVersion !== undefined && payload.pwdVersion !== currentPwdVersion) {
+      throw new BadRequestError('This password reset token has already been used or is invalid');
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 12);

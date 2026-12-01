@@ -17,6 +17,7 @@ import { inventoryRoutes } from '../modules/inventory/inventory.routes.js';
 import { customerRoutes } from '../modules/customers/customer.routes.js';
 import { dashboardRoutes } from '../modules/dashboard/dashboard.routes.js';
 import { backInStockController } from '../modules/back-in-stock/back-in-stock.controller.js';
+import { adminStaffRoutes, adminAuditLogRoutes } from '../modules/staff/staff.routes.js';
 
 const adminRouter = Router();
 
@@ -36,6 +37,8 @@ adminRouter.use('/upload', adminUploadRouter);
 adminRouter.use('/inventory', inventoryRoutes);
 adminRouter.use('/customers', customerRoutes);
 adminRouter.use('/dashboard', dashboardRoutes);
+adminRouter.use('/staff', adminStaffRoutes);
+adminRouter.use('/audit-logs', adminAuditLogRoutes);
 
 // Back-in-stock admin endpoints (customer subscription lives in the storefront API).
 const backInStockRouter = Router();

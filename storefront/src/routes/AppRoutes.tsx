@@ -13,6 +13,7 @@ import { LoginPage } from '../pages/auth/LoginPage.js';
 import { RegisterPage } from '../pages/auth/RegisterPage.js';
 import { LegalPage } from '../pages/legal/LegalPage.js';
 import { ComparePage } from '../pages/products/ComparePage.js';
+import { NotFoundPage } from '../pages/NotFoundPage.js';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -33,6 +34,7 @@ export const AppRoutes: React.FC = () => {
       <Route path="/terms" element={<LegalPage />} />
       <Route path="/shipping-returns" element={<LegalPage />} />
       <Route path="/warranty" element={<LegalPage />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 };

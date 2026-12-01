@@ -310,6 +310,61 @@ export class EmailNotificationService {
       text: `Your return for order #${order.orderNumber} has been approved. Refund of ₹${Number(refundAmount).toLocaleString('en-IN')} has been initiated.`,
     });
   }
+
+  /**
+   * 4. Password Reset Instructions (never expose reset tokens in API responses)
+   */
+  async sendPasswordReset(user: { name: string; email: string }, resetToken: string) {
+    if (!user.email) return;
+
+    const resetUrl = `${env.STOREFRONT_URL}/login?resetToken=${encodeURIComponent(resetToken)}`;
+    const safeName = user.name.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
+
+    const html = `
+    <!DOCTYPE html>
+    <html>
+      <body style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #fafafa; margin: 0; padding: 24px; color: #1a1a1a;">
+        <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #eaeaea; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+          <div style="background-color: #0a0a0a; color: #ffffff; padding: 28px; text-align: center;">
+            <h1 style="margin: 0; font-size: 20px; letter-spacing: 2px; text-transform: uppercase;">Grand Living Security</h1>
+          </div>
+
+          <div style="padding: 32px 28px;">
+            <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #111;">Reset Your Password</h2>
+            <p style="margin: 0 0 18px; font-size: 14px; color: #525252; line-height: 1.6;">
+              Hello ${safeName}, we received a request to reset your account password. Click the button below or paste the reset token in the login dialog within 15 minutes.
+            </p>
+
+            <div style="text-align: center; margin: 28px 0;">
+              <a href="${resetUrl}" style="background-color: #0a0a0a; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 999px; font-size: 13px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; display: inline-block;">
+                Reset Password
+              </a>
+            </div>
+
+            <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; margin-bottom: 18px;">
+              <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 6px; font-weight: bold;">
+                Reset Token
+              </div>
+              <div style="font-family: monospace; font-size: 12px; color: #111; word-break: break-all;">
+                ${resetToken}
+              </div>
+            </div>
+
+            <p style="margin: 0; font-size: 12px; color: #737373; line-height: 1.5;">
+              If you did not request a password reset, you can safely ignore this email.
+            </p>
+          </div>
+        </div>
+      </body>
+    </html>`;
+
+    return this.sendEmail({
+      to: user.email,
+      subject: 'Password Reset Request - Grand Living',
+      html,
+      text: `Reset your Grand Living password within 15 minutes using this link: ${resetUrl}\n\nOr paste this reset token: ${resetToken}`,
+    });
+  }
 }
 
 export const emailService = new EmailNotificationService();

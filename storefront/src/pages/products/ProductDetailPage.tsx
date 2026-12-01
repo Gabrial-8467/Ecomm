@@ -151,7 +151,8 @@ export const ProductDetailPage: React.FC = () => {
 
     setIsSubmittingReview(true);
     try {
-      await api.post(`/reviews/product/${product.id}`, {
+      await api.post('/reviews', {
+        productId: product.id,
         rating: reviewRating,
         comment: reviewComment.trim(),
       });

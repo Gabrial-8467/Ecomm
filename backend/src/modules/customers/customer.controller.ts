@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { CustomerService } from './customer.service.js';
 import { sendSuccess } from '../../utils/response.js';
 import { paramToString } from '../../utils/params.js';
+import { UnauthorizedError } from '../../utils/errors.js';
 
 const customerService = new CustomerService();
 
@@ -24,6 +25,17 @@ export class CustomerController {
       const id = paramToString(req.params.id);
       const customer = await customerService.getCustomerById(id);
       sendSuccess(res, customer);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async delete(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw new UnauthorizedError('Authentication required');
+      const id = paramToString(req.params.id);
+      await customerService.deleteCustomer(req.user.id, id);
+      sendSuccess(res, null, 'Customer deleted successfully');
     } catch (error) {
       next(error);
     }

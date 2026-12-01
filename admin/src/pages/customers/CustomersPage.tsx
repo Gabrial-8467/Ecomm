@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
+import { useAdminAuthStore } from '../../store/authStore.js';
 import {
   Phone,
   Search,
@@ -12,7 +13,11 @@ import {
   Mail,
   X,
   ExternalLink,
+  Trash2,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface CustomerSummary {
   id: string;
@@ -30,9 +35,20 @@ interface Customer360Data extends CustomerSummary {
 }
 
 export const CustomersPage: React.FC = () => {
+  const { user } = useAdminAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
+
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    name: string;
+    phone?: string;
+    email?: string | null;
+    orderCount?: number;
+  } | null>(null);
 
   // 360 Modal State
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
@@ -79,6 +95,26 @@ export const CustomersPage: React.FC = () => {
   const closeCustomer360 = () => {
     setSelectedCustomerId(null);
     setCustomerDetail(null);
+  };
+
+  const confirmDeleteCustomer = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+
+    setDeletingId(id);
+    try {
+      await api.delete(`/customers/${id}`);
+      setCustomers((prev) => prev.filter((item) => item.id !== id));
+      if (selectedCustomerId === id) {
+        closeCustomer360();
+      }
+      setDeleteTarget(null);
+      toast.success('Customer deleted successfully');
+    } catch (err: any) {
+      toast.error(err.response?.data?.error?.message || 'Failed to delete customer');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -224,14 +260,36 @@ export const CustomersPage: React.FC = () => {
                       </td>
 
                       <td className="py-4 px-6 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openCustomer360(c.id)}
-                          className="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border border-slate-200 shadow-2xs hover:border-slate-300 transition-all ml-auto"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-600" />
-                          <span>360° Profile</span>
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openCustomer360(c.id)}
+                            className="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border border-slate-200 shadow-2xs hover:border-slate-300 transition-all"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-600" />
+                            <span>360° Profile</span>
+                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              disabled={deletingId === c.id}
+                              onClick={() =>
+                                setDeleteTarget({
+                                  id: c.id,
+                                  name: c.name,
+                                  phone: c.phone,
+                                  email: c.email,
+                                  orderCount: c._count?.orders || 0,
+                                })
+                              }
+                              className="px-2.5 py-1.5 bg-white hover:bg-rose-50 text-rose-600 rounded-lg text-xs font-semibold inline-flex items-center gap-1 border border-rose-200 shadow-2xs transition-all disabled:opacity-50"
+                              title="Delete customer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -275,13 +333,34 @@ export const CustomersPage: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={closeCustomer360}
-                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        disabled={deletingId === customerDetail.id}
+                        onClick={() =>
+                          setDeleteTarget({
+                            id: customerDetail.id,
+                            name: customerDetail.name,
+                            phone: customerDetail.phone,
+                            email: customerDetail.email,
+                            orderCount: customerDetail.orders?.length || 0,
+                          })
+                        }
+                        className="px-3 py-1.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Customer</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={closeCustomer360}
+                      className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Lifetime Metrics */}
@@ -393,6 +472,93 @@ export const CustomersPage: React.FC = () => {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Styled Delete Customer Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
+          onClick={() => {
+            if (!deletingId) setDeleteTarget(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 border border-slate-200 shadow-2xl space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-4">
+              <div className="w-11 h-11 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-base font-bold text-slate-900">Delete Customer Account?</h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  This action cannot be undone. You are about to permanently remove this customer account.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={() => setDeleteTarget(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg disabled:opacity-40"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1 text-xs">
+              <div className="font-bold text-slate-900 truncate">{deleteTarget.name}</div>
+              <div className="text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+                {deleteTarget.phone && <span>{deleteTarget.phone}</span>}
+                {deleteTarget.email && <span>{deleteTarget.email}</span>}
+                {typeof deleteTarget.orderCount === 'number' && (
+                  <span className="font-semibold text-amber-700">
+                    {deleteTarget.orderCount} {deleteTarget.orderCount === 1 ? 'order' : 'orders'}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/70 text-[11px] text-rose-900 leading-relaxed space-y-1">
+              <p className="font-semibold">What will happen:</p>
+              <p>
+                • Account login, saved addresses, active cart, sessions, and product reviews will be permanently deleted.
+              </p>
+              <p>
+                • Historical order records will remain in the system without a linked customer account.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={() => setDeleteTarget(null)}
+                className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={confirmDeleteCustomer}
+                className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition-colors disabled:opacity-60"
+              >
+                {deletingId ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Customer</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
