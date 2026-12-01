@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { Order } from '../../types/index.js';
+import { Pagination, PaginationMeta, getSerialNumber } from '../../components/common/Pagination.js';
 import { Search, Phone, Eye, Download, Printer, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -10,6 +11,12 @@ export const OrdersListPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    total: 0,
+    page: 1,
+    limit: 20,
+    totalPages: 1,
+  });
 
   // Delivery Run Sheet State
   const [runSheetOpen, setRunSheetOpen] = useState(false);
@@ -18,18 +25,23 @@ export const OrdersListPage: React.FC = () => {
   const [onlyOutForDelivery, setOnlyOutForDelivery] = useState(false);
 
   useEffect(() => {
-    fetchOrders();
+    fetchOrders(1);
   }, [statusFilter]);
 
-  async function fetchOrders() {
+  async function fetchOrders(page = 1, limit = pagination.limit) {
     setIsLoading(true);
     try {
-      const params: Record<string, any> = { limit: 50 };
+      const params: Record<string, any> = { page, limit };
       if (statusFilter) params.status = statusFilter;
       if (search) params.orderNumber = search;
 
       const response = await api.get('/orders/all', { params });
       setOrders(response.data?.data || []);
+      if (response.data?.pagination) {
+        setPagination(response.data.pagination);
+      } else {
+        setPagination((prev) => ({ ...prev, page, limit }));
+      }
     } catch (err) {
       console.error('Failed to load orders:', err);
     } finally {
@@ -39,7 +51,7 @@ export const OrdersListPage: React.FC = () => {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchOrders();
+    fetchOrders(1);
   };
 
   const exportOrdersCSV = () => {
@@ -262,6 +274,7 @@ export const OrdersListPage: React.FC = () => {
           <table className="w-full text-left text-xs text-slate-700">
             <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
               <tr>
+                <th className="py-3.5 px-4 w-16">Sr. No.</th>
                 <th className="py-3.5 px-6">Order ID & Date</th>
                 <th className="py-3.5 px-6">Customer & Contact</th>
                 <th className="py-3.5 px-6">Delivery Location</th>
@@ -273,21 +286,24 @@ export const OrdersListPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100 font-medium">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center text-slate-400">
+                  <td colSpan={7} className="py-16 text-center text-slate-400">
                     <div className="inline-block w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full animate-spin mb-2" />
                     <p className="text-xs font-medium text-slate-500">Loading order records...</p>
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center text-slate-400">
+                  <td colSpan={7} className="py-16 text-center text-slate-400">
                     <p className="text-sm font-semibold text-slate-600 mb-1">No orders found</p>
                     <p className="text-xs text-slate-400">Try adjusting your search query or status filter.</p>
                   </td>
                 </tr>
               ) : (
-                orders.map((order) => (
+                orders.map((order, idx) => (
                   <tr key={order.id} className="hover:bg-slate-50/80 transition-colors group">
+                    <td className="py-4 px-4 font-mono text-slate-500 font-semibold">
+                      {getSerialNumber(pagination.page, pagination.limit, idx)}
+                    </td>
                     <td className="py-4 px-6">
                       <span className="inline-block font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                         #{order.orderNumber}
@@ -358,6 +374,17 @@ export const OrdersListPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          pageSize={pagination.limit}
+          isLoading={isLoading}
+          onPageChange={(nextPage) => fetchOrders(nextPage)}
+          onPageSizeChange={(nextSize) => fetchOrders(1, nextSize)}
+          itemLabel="orders"
+        />
       </div>
 
       {/* Driver Run Sheet Print Modal */}

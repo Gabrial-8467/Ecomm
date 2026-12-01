@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { Product } from '../../types/index.js';
+import { Pagination, PaginationMeta, getSerialNumber } from '../../components/common/Pagination.js';
 import {
   Plus,
   Search,
@@ -58,6 +59,12 @@ export const ProductsListPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    total: 0,
+    page: 1,
+    limit: 20,
+    totalPages: 1,
+  });
 
   // Bulk Import state
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
@@ -66,18 +73,24 @@ export const ProductsListPage: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false);
 
   useEffect(() => {
-    fetchProducts();
+    fetchProducts(1);
   }, [statusFilter]);
 
-  async function fetchProducts() {
+  async function fetchProducts(page = 1, searchOverride?: string, limit = pagination.limit) {
     setIsLoading(true);
     try {
-      const params: Record<string, any> = { limit: 50 };
+      const effectiveSearch = searchOverride !== undefined ? searchOverride : search;
+      const params: Record<string, any> = { page, limit };
       if (statusFilter) params.status = statusFilter;
-      if (search) params.search = search;
+      if (effectiveSearch) params.search = effectiveSearch;
 
       const response = await api.get('/products', { params });
       setProducts(response.data?.data || []);
+      if (response.data?.pagination) {
+        setPagination(response.data.pagination);
+      } else {
+        setPagination((prev) => ({ ...prev, page, limit }));
+      }
     } catch (err) {
       console.error('Failed to load products:', err);
     } finally {
@@ -87,7 +100,7 @@ export const ProductsListPage: React.FC = () => {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchProducts();
+    fetchProducts(1);
   };
 
   const handleDeactivate = async (id: string, name: string) => {
@@ -95,7 +108,7 @@ export const ProductsListPage: React.FC = () => {
     try {
       await api.delete(`/products/${id}`);
       toast.success('Product deactivated');
-      fetchProducts();
+      fetchProducts(pagination.page);
     } catch (err: any) {
       toast.error(err.response?.data?.error?.message || 'Failed to deactivate product');
     }
@@ -232,7 +245,7 @@ export const ProductsListPage: React.FC = () => {
             <button
               onClick={() => {
                 setSearch('');
-                fetchProducts();
+                fetchProducts(1, '');
               }}
               className="text-amber-800 hover:underline text-[11px] font-semibold"
             >
@@ -245,6 +258,7 @@ export const ProductsListPage: React.FC = () => {
           <table className="w-full text-left text-xs text-slate-700">
             <thead className="bg-slate-50/80 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
               <tr>
+                <th className="py-3.5 px-4 w-16">Sr. No.</th>
                 <th className="py-3.5 px-6">Product Details</th>
                 <th className="py-3.5 px-6">Variants & SKUs</th>
                 <th className="py-3.5 px-6">Selling Price</th>
@@ -256,7 +270,7 @@ export const ProductsListPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100 font-medium">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center text-slate-400">
+                  <td colSpan={7} className="py-16 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <div className="w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
                       <span>Loading showroom catalog...</span>
@@ -265,13 +279,13 @@ export const ProductsListPage: React.FC = () => {
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center text-slate-400">
+                  <td colSpan={7} className="py-16 text-center text-slate-400">
                     <p className="font-bold text-slate-700 text-sm">No products found</p>
                     <p className="text-xs text-slate-400 mt-1">Try resetting search filters or add a new showroom item.</p>
                   </td>
                 </tr>
               ) : (
-                products.map((product) => {
+                products.map((product, idx) => {
                   const primaryImage =
                     product.images?.find((i) => i.isPrimary)?.url ||
                     product.images?.[0]?.url ||
@@ -289,6 +303,9 @@ export const ProductsListPage: React.FC = () => {
 
                   return (
                     <tr key={product.id} className="hover:bg-amber-50/20 transition-colors group">
+                      <td className="py-4 px-4 font-mono text-slate-500 font-semibold">
+                        {getSerialNumber(pagination.page, pagination.limit, idx)}
+                      </td>
                       {/* Product Details (Image, Name, Category & Brand) */}
                       <td className="py-4 px-6">
                         <Link to={`/products/${product.id}`} className="flex items-center gap-3.5">
@@ -430,6 +447,17 @@ export const ProductsListPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          pageSize={pagination.limit}
+          isLoading={isLoading}
+          onPageChange={(nextPage) => fetchProducts(nextPage)}
+          onPageSizeChange={(nextSize) => fetchProducts(1, undefined, nextSize)}
+          itemLabel="products"
+        />
       </div>
 
       {/* Bulk CSV Import Modal */}

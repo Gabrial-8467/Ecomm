@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
+import { Pagination, PaginationMeta } from '../../components/common/Pagination.js';
 import { Star, CheckCircle2, EyeOff, Trash2, Search, Loader2, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -21,28 +22,23 @@ interface AdminReview {
   };
 }
 
-interface Pagination {
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
 export const ReviewsPage: React.FC = () => {
   const [reviews, setReviews] = useState<AdminReview[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({ total: 0, page: 1, limit: 20, totalPages: 1 });
+  const [pagination, setPagination] = useState<PaginationMeta>({ total: 0, page: 1, limit: 20, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved'>('all');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadReviews = async (page = 1) => {
+  const loadReviews = async (page = 1, limit = pagination.limit) => {
     setIsLoading(true);
     try {
-      const res = await api.get('/reviews', { params: { page, limit: 20 } });
+      const res = await api.get('/reviews', { params: { page, limit } });
       setReviews(res.data?.data || []);
       if (res.data?.pagination) {
         setPagination(res.data.pagination);
+      } else {
+        setPagination((prev) => ({ ...prev, page, limit }));
       }
     } catch (err) {
       console.error('Failed to load reviews:', err);
@@ -244,32 +240,16 @@ export const ReviewsPage: React.FC = () => {
           </div>
         )}
 
-        {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs text-slate-600">
-            <span>
-              Page {pagination.page} of {pagination.totalPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={pagination.page <= 1 || isLoading}
-                onClick={() => loadReviews(pagination.page - 1)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={pagination.page >= pagination.totalPages || isLoading}
-                onClick={() => loadReviews(pagination.page + 1)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          pageSize={pagination.limit}
+          isLoading={isLoading}
+          onPageChange={(nextPage) => loadReviews(nextPage)}
+          onPageSizeChange={(nextSize) => loadReviews(1, nextSize)}
+          itemLabel="reviews"
+        />
       </div>
     </div>
   );

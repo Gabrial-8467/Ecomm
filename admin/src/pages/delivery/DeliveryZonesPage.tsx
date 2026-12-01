@@ -1,13 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { DeliveryZone } from '../../types/index.js';
-import { Plus, Trash2, MapPin } from 'lucide-react';
+import { Pagination, paginateItems } from '../../components/common/Pagination.js';
+import { Plus, Trash2, MapPin, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const DeliveryZonesPage: React.FC = () => {
   const [zones, setZones] = useState<DeliveryZone[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isAdding, setIsAdding] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(9);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form State
   const [name, setName] = useState('');
@@ -17,6 +21,7 @@ export const DeliveryZonesPage: React.FC = () => {
   const [deliveryCharge, setDeliveryCharge] = useState(150);
   const [minimumOrder, setMinimumOrder] = useState(500);
   const [estimatedDays, setEstimatedDays] = useState(2);
+  const [isActive, setIsActive] = useState(true);
 
   useEffect(() => {
     fetchZones();
@@ -34,7 +39,39 @@ export const DeliveryZonesPage: React.FC = () => {
     }
   }
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const resetForm = () => {
+    setIsFormOpen(false);
+    setEditingId(null);
+    setName('');
+    setCity('Mohali');
+    setState('Punjab');
+    setPincodesInput('');
+    setDeliveryCharge(150);
+    setMinimumOrder(500);
+    setEstimatedDays(2);
+    setIsActive(true);
+  };
+
+  const openCreateForm = () => {
+    resetForm();
+    setIsFormOpen(true);
+  };
+
+  const openEditForm = (zone: DeliveryZone) => {
+    setEditingId(zone.id);
+    setName(zone.name);
+    setCity(zone.city);
+    setState(zone.state);
+    setPincodesInput(zone.pincodes.join(', '));
+    setDeliveryCharge(Number(zone.deliveryCharge));
+    setMinimumOrder(Number(zone.minimumOrder));
+    setEstimatedDays(zone.estimatedDays);
+    setIsActive(zone.isActive);
+    setIsFormOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const pincodes = pincodesInput
       .split(',')
@@ -46,25 +83,33 @@ export const DeliveryZonesPage: React.FC = () => {
       return;
     }
 
-    try {
-      await api.post('/delivery/zones', {
-        name,
-        city,
-        state,
-        pincodes,
-        deliveryCharge: Number(deliveryCharge),
-        minimumOrder: Number(minimumOrder),
-        estimatedDays: Number(estimatedDays),
-        isActive: true,
-      });
+    const payload = {
+      name: name.trim(),
+      city: city.trim(),
+      state: state.trim(),
+      pincodes,
+      deliveryCharge: Number(deliveryCharge),
+      minimumOrder: Number(minimumOrder),
+      estimatedDays: Number(estimatedDays),
+      isActive,
+    };
 
-      toast.success('Local delivery zone configured successfully');
-      setIsAdding(false);
-      setName('');
-      setPincodesInput('');
+    try {
+      if (editingId) {
+        await api.put(`/delivery/zones/${editingId}`, payload);
+        toast.success('Delivery zone updated successfully');
+      } else {
+        await api.post('/delivery/zones', payload);
+        toast.success('Local delivery zone configured successfully');
+      }
+
+      resetForm();
       fetchZones();
     } catch (err: any) {
-      toast.error(err.response?.data?.error?.message || 'Failed to create delivery zone');
+      toast.error(
+        err.response?.data?.error?.message ||
+          `Failed to ${editingId ? 'update' : 'create'} delivery zone`
+      );
     }
   };
 
@@ -89,9 +134,9 @@ export const DeliveryZonesPage: React.FC = () => {
           </p>
         </div>
 
-        {!isAdding && (
+        {!isFormOpen && (
           <button
-            onClick={() => setIsAdding(true)}
+            onClick={openCreateForm}
             className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 w-fit"
           >
             <Plus className="w-4 h-4" />
@@ -100,11 +145,22 @@ export const DeliveryZonesPage: React.FC = () => {
         )}
       </div>
 
-      {isAdding && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
-          <h2 className="text-base font-bold text-slate-900 pb-3 border-b border-slate-100">
-            New Local Delivery Area
-          </h2>
+      {isFormOpen && (
+        <form onSubmit={handleSubmit} className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h2 className="text-base font-bold text-slate-900">
+              {editingId ? `Edit Delivery Zone (${name})` : 'New Local Delivery Area'}
+            </h2>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              />
+              <span>Active</span>
+            </label>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
@@ -201,7 +257,7 @@ export const DeliveryZonesPage: React.FC = () => {
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setIsAdding(false)}
+              onClick={resetForm}
               className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
             >
               Cancel
@@ -210,7 +266,7 @@ export const DeliveryZonesPage: React.FC = () => {
               type="submit"
               className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors shadow-xs"
             >
-              Save Zone
+              {editingId ? 'Update Zone' : 'Save Zone'}
             </button>
           </div>
         </form>
@@ -235,7 +291,7 @@ export const DeliveryZonesPage: React.FC = () => {
             <p className="text-xs text-slate-400 mt-1">Add local PIN codes and delivery charges to enable dispatch.</p>
           </div>
         ) : (
-          zones.map((zone) => (
+          paginateItems(zones, page, pageSize).pagedItems.map((zone) => (
             <div
               key={zone.id}
               className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs hover:border-amber-300 transition-all group flex flex-col justify-between"
@@ -247,21 +303,43 @@ export const DeliveryZonesPage: React.FC = () => {
                       <MapPin className="w-5 h-5 text-amber-700" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-slate-900 text-base group-hover:text-amber-800 transition-colors">
-                        {zone.name}
-                      </h3>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-slate-900 text-base group-hover:text-amber-800 transition-colors">
+                          {zone.name}
+                        </h3>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            zone.isActive
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-slate-100 text-slate-500 border border-slate-200'
+                          }`}
+                        >
+                          {zone.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </div>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         {zone.city}, {zone.state} • Est. {zone.estimatedDays} {zone.estimatedDays === 1 ? 'day' : 'days'}
                       </p>
                     </div>
                   </div>
-                  <button
-                    onClick={() => handleDelete(zone.id, zone.name)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
-                    title="Delete Zone"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(zone)}
+                      className="p-1.5 text-slate-400 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200 shadow-2xs"
+                      title="Edit Zone"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(zone.id, zone.name)}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
+                      title="Delete Zone"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100">
@@ -289,6 +367,27 @@ export const DeliveryZonesPage: React.FC = () => {
           ))
         )}
       </div>
+
+      {(() => {
+        const { totalItems, totalPages, safePage } = paginateItems(zones, page, pageSize);
+        return (
+          <Pagination
+            variant="card"
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={pageSize}
+            pageSizeOptions={[9, 18, 36, 72]}
+            isLoading={isLoading}
+            onPageChange={setPage}
+            onPageSizeChange={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            }}
+            itemLabel="delivery zones"
+          />
+        );
+      })()}
     </div>
   );
 };

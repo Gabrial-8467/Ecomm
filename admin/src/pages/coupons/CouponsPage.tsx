@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { Coupon } from '../../types/index.js';
+import { Pagination, paginateItems } from '../../components/common/Pagination.js';
 import { TicketPercent, Plus, Trash2, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const CouponsPage: React.FC = () => {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(9);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -293,7 +296,7 @@ export const CouponsPage: React.FC = () => {
             <p className="text-xs text-slate-400 mt-1">Create a promotional code to attract showroom customers.</p>
           </div>
         ) : (
-          coupons.map((coupon) => (
+          paginateItems(coupons, page, pageSize).pagedItems.map((coupon) => (
             <div
               key={coupon.id}
               className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs hover:border-amber-300 transition-all group flex flex-col justify-between"
@@ -367,6 +370,27 @@ export const CouponsPage: React.FC = () => {
           ))
         )}
       </div>
+
+      {(() => {
+        const { totalItems, totalPages, safePage } = paginateItems(coupons, page, pageSize);
+        return (
+          <Pagination
+            variant="card"
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={pageSize}
+            pageSizeOptions={[9, 18, 36, 72]}
+            isLoading={isLoading}
+            onPageChange={setPage}
+            onPageSizeChange={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            }}
+            itemLabel="coupons"
+          />
+        );
+      })()}
     </div>
   );
 };

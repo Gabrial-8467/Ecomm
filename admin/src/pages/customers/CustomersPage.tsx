@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { useAdminAuthStore } from '../../store/authStore.js';
+import { Pagination, PaginationMeta, getSerialNumber } from '../../components/common/Pagination.js';
 import {
   Phone,
   Search,
@@ -41,6 +42,12 @@ export const CustomersPage: React.FC = () => {
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    total: 0,
+    page: 1,
+    limit: 20,
+    totalPages: 1,
+  });
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string;
@@ -56,17 +63,22 @@ export const CustomersPage: React.FC = () => {
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   useEffect(() => {
-    fetchCustomers();
+    fetchCustomers(search, 1);
   }, []);
 
-  async function fetchCustomers(searchQuery = '') {
+  async function fetchCustomers(searchQuery = '', page = 1, limit = pagination.limit) {
     setIsLoading(true);
     try {
-      const params: Record<string, any> = { limit: 50 };
+      const params: Record<string, any> = { page, limit };
       if (searchQuery) params.search = searchQuery;
 
       const response = await api.get('/customers', { params });
       setCustomers(response.data?.data || []);
+      if (response.data?.pagination) {
+        setPagination(response.data.pagination);
+      } else {
+        setPagination((prev) => ({ ...prev, page, limit }));
+      }
     } catch (err) {
       console.error('Failed to load customers:', err);
     } finally {
@@ -76,7 +88,7 @@ export const CustomersPage: React.FC = () => {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchCustomers(search);
+    fetchCustomers(search, 1);
   };
 
   const openCustomer360 = async (id: string) => {
@@ -163,6 +175,7 @@ export const CustomersPage: React.FC = () => {
           <table className="w-full text-left text-xs text-slate-700">
             <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
               <tr>
+                <th className="py-3.5 px-4 w-16">Sr. No.</th>
                 <th className="py-3.5 px-6">Customer</th>
                 <th className="py-3.5 px-6">Phone Number</th>
                 <th className="py-3.5 px-6">Email Address</th>
@@ -175,20 +188,20 @@ export const CustomersPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100 font-medium">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                  <td colSpan={8} className="py-16 text-center text-slate-400">
                     <div className="inline-block w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full animate-spin mb-2" />
                     <p className="text-xs font-medium text-slate-500">Loading customer accounts...</p>
                   </td>
                 </tr>
               ) : customers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                  <td colSpan={8} className="py-16 text-center text-slate-400">
                     <p className="text-sm font-semibold text-slate-600 mb-1">No customers found</p>
                     <p className="text-xs text-slate-400">Try searching with a different name or phone number.</p>
                   </td>
                 </tr>
               ) : (
-                customers.map((c) => {
+                customers.map((c, idx) => {
                   const initials = c.name
                     ? c.name
                         .split(' ')
@@ -199,6 +212,9 @@ export const CustomersPage: React.FC = () => {
                     : 'U';
                   return (
                     <tr key={c.id} className="hover:bg-slate-50/80 transition-colors group">
+                      <td className="py-4 px-4 font-mono text-slate-500 font-semibold">
+                        {getSerialNumber(pagination.page, pagination.limit, idx)}
+                      </td>
                       <td className="py-4 px-6">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-100 to-amber-200 border border-amber-200 text-amber-900 font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
@@ -298,6 +314,17 @@ export const CustomersPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          pageSize={pagination.limit}
+          isLoading={isLoading}
+          onPageChange={(nextPage) => fetchCustomers(search, nextPage)}
+          onPageSizeChange={(nextSize) => fetchCustomers(search, 1, nextSize)}
+          itemLabel="customers"
+        />
       </div>
 
       {/* Customer 360° Modal */}

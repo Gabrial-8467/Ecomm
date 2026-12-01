@@ -275,6 +275,7 @@ export const DashboardPage: React.FC = () => {
           <table className="w-full text-left text-xs text-slate-700">
             <thead className="bg-slate-50 border-b border-slate-200 uppercase font-bold text-[10px] tracking-wider text-slate-500">
               <tr>
+                <th className="py-3.5 px-4 w-16">Sr. No.</th>
                 <th className="py-3.5 px-6">Order Number</th>
                 <th className="py-3.5 px-6">Customer & Phone</th>
                 <th className="py-3.5 px-6">Items Count</th>
@@ -286,13 +287,14 @@ export const DashboardPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100 font-medium">
               {data.recentOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
                     No orders placed yet.
                   </td>
                 </tr>
               ) : (
-                data.recentOrders.map((order) => (
+                data.recentOrders.map((order, idx) => (
                   <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-4 font-mono text-slate-500 font-semibold">{idx + 1}</td>
                     <td className="py-4 px-6 font-bold text-slate-900">#{order.orderNumber}</td>
                     <td className="py-4 px-6">
                       <p className="font-semibold text-slate-900">{order.customerName}</p>

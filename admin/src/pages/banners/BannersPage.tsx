@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
+import { Pagination, paginateItems, getSerialNumber } from '../../components/common/Pagination.js';
 import {
   Image as ImageIcon,
   Plus,
@@ -28,6 +29,8 @@ interface Banner {
 export const BannersPage: React.FC = () => {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -202,6 +205,7 @@ export const BannersPage: React.FC = () => {
           <table className="w-full text-left text-xs text-slate-700">
             <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
               <tr>
+                <th className="py-3.5 px-4 w-16">Sr. No.</th>
                 <th className="py-3.5 px-6">Banner Preview</th>
                 <th className="py-3.5 px-6">Headline & Copy</th>
                 <th className="py-3.5 px-6">Placement</th>
@@ -214,21 +218,24 @@ export const BannersPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100 font-medium">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                  <td colSpan={8} className="py-16 text-center text-slate-400">
                     <div className="inline-block w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full animate-spin mb-2" />
                     <p className="text-xs font-medium text-slate-500">Loading showroom banners...</p>
                   </td>
                 </tr>
               ) : banners.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                  <td colSpan={8} className="py-16 text-center text-slate-400">
                     <p className="text-sm font-semibold text-slate-600 mb-1">No promotional banners yet</p>
                     <p className="text-xs text-slate-400">Click "Add New Banner" above to publish your first homepage banner.</p>
                   </td>
                 </tr>
               ) : (
-                banners.map((b) => (
+                paginateItems(banners, page, pageSize).pagedItems.map((b, idx) => (
                   <tr key={b.id} className="hover:bg-slate-50/80 transition-colors group">
+                    <td className="py-3.5 px-4 font-mono text-slate-500 font-semibold">
+                      {getSerialNumber(page, pageSize, idx)}
+                    </td>
                     <td className="py-3.5 px-6">
                       <div className="w-28 h-16 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shadow-2xs group-hover:scale-105 transition-transform">
                         <img src={b.imageUrl} alt={b.title} className="w-full h-full object-cover" />
@@ -300,6 +307,25 @@ export const BannersPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {(() => {
+          const { totalItems, totalPages, safePage } = paginateItems(banners, page, pageSize);
+          return (
+            <Pagination
+              page={safePage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              isLoading={isLoading}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+              itemLabel="banners"
+            />
+          );
+        })()}
       </div>
 
       {/* Banner Create/Edit Modal */}

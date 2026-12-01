@@ -63,10 +63,10 @@ export class CustomerService {
     return customer;
   }
 
-  async deleteCustomer(actorId: string, id: string) {
+  async deleteCustomer(id: string) {
     const customer = await prisma.user.findFirst({
       where: { id, role: 'CUSTOMER' },
-      select: { id: true, name: true, phone: true, email: true },
+      select: { id: true },
     });
 
     if (!customer) throw new NotFoundError('Customer not found');
@@ -75,19 +75,6 @@ export class CustomerService {
       // Remove reviews first since Review.user relation does not cascade on delete.
       await tx.review.deleteMany({ where: { userId: id } });
       await tx.user.delete({ where: { id } });
-      await tx.adminAuditLog.create({
-        data: {
-          userId: actorId,
-          action: 'DELETE_CUSTOMER',
-          entity: 'User',
-          entityId: id,
-          details: {
-            name: customer.name,
-            phone: customer.phone,
-            email: customer.email,
-          },
-        },
-      });
     });
   }
 }

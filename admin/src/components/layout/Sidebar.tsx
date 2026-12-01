@@ -14,7 +14,6 @@ import {
   Tags,
   Image as ImageIcon,
   MessageSquareQuote,
-  ClipboardList,
 } from 'lucide-react';
 import { useAdminAuthStore } from '../../store/authStore.js';
 
@@ -33,9 +32,6 @@ export const Sidebar: React.FC = () => {
     { to: '/coupons', label: 'Coupons & Promos', icon: TicketPercent },
     { to: '/customers', label: 'Customers', icon: Users },
     { to: '/reviews', label: 'Customer Reviews', icon: MessageSquareQuote },
-    ...(user?.role === 'ADMIN'
-      ? [{ to: '/audit-logs', label: 'Audit Logs', icon: ClipboardList }]
-      : []),
   ];
 
   return (

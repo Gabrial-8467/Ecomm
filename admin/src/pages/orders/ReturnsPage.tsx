@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { Order } from '../../types/index.js';
+import { Pagination, paginateItems } from '../../components/common/Pagination.js';
 import {
   RotateCcw,
   PackageCheck,
@@ -35,6 +36,8 @@ export const ReturnsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'RETURN_REQUESTED' | 'RETURNED'>('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [isProcessing, setIsProcessing] = useState<string | null>(null);
 
   // Modal states for action dialogs
@@ -70,6 +73,10 @@ export const ReturnsPage: React.FC = () => {
   useEffect(() => {
     fetchReturns();
   }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, search]);
 
   // Filtered orders
   const filteredOrders = orders.filter((o) => {
@@ -387,7 +394,7 @@ export const ReturnsPage: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-5">
-            {filteredOrders.map((order) => {
+            {paginateItems(filteredOrders, page, pageSize).pagedItems.map((order) => {
               const isPending = order.status === 'RETURN_REQUESTED';
               const isRestocked = order.status === 'RETURNED';
               const parsedNotes = parseOrderNotes(order.customerNote, order.cancelReason);
@@ -749,6 +756,26 @@ export const ReturnsPage: React.FC = () => {
                 </div>
               );
             })}
+
+            {(() => {
+              const { totalItems, totalPages, safePage } = paginateItems(filteredOrders, page, pageSize);
+              return (
+                <Pagination
+                  variant="card"
+                  page={safePage}
+                  totalPages={totalPages}
+                  totalItems={totalItems}
+                  pageSize={pageSize}
+                  isLoading={isLoading}
+                  onPageChange={setPage}
+                  onPageSizeChange={(nextSize) => {
+                    setPageSize(nextSize);
+                    setPage(1);
+                  }}
+                  itemLabel="return records"
+                />
+              );
+            })()}
           </div>
         )}
       </div>

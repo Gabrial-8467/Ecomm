@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { InventoryItem, InventoryMovement, WaitlistSummaryItem } from '../../types/index.js';
+import { Pagination, paginateItems, getSerialNumber } from '../../components/common/Pagination.js';
 import {
   Search,
   AlertTriangle,
@@ -39,6 +40,12 @@ export const InventoryPage: React.FC = () => {
     searchParams.get('lowStock') === 'true' ? 'lowStock' : 'all'
   );
   const [activeTab, setActiveTab] = useState<'stock' | 'history' | 'waitlist'>('stock');
+  const [stockPage, setStockPage] = useState(1);
+  const [stockPageSize, setStockPageSize] = useState(15);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyPageSize, setHistoryPageSize] = useState(15);
+  const [waitlistPage, setWaitlistPage] = useState(1);
+  const [waitlistPageSize, setWaitlistPageSize] = useState(15);
 
   // Adjustment Modal
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
@@ -138,6 +145,23 @@ export const InventoryPage: React.FC = () => {
       return true;
     });
   }, [items, search, filterMode]);
+
+  useEffect(() => {
+    setStockPage(1);
+  }, [search, filterMode]);
+
+  const stockPagination = useMemo(
+    () => paginateItems(filteredItems, stockPage, stockPageSize),
+    [filteredItems, stockPage, stockPageSize]
+  );
+  const historyPagination = useMemo(
+    () => paginateItems(movements, historyPage, historyPageSize),
+    [movements, historyPage, historyPageSize]
+  );
+  const waitlistPagination = useMemo(
+    () => paginateItems(waitlist, waitlistPage, waitlistPageSize),
+    [waitlist, waitlistPage, waitlistPageSize]
+  );
 
   const handleOpenAdjustModal = (item: InventoryItem) => {
     setSelectedVariant(item);
@@ -494,6 +518,7 @@ export const InventoryPage: React.FC = () => {
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
                   <tr>
+                    <th className="py-3.5 px-4 w-16">Sr. No.</th>
                     <th className="py-3.5 px-6">Product & Variant</th>
                     <th className="py-3.5 px-6">SKU Code</th>
                     <th className="py-3.5 px-6">Unit Price</th>
@@ -506,7 +531,7 @@ export const InventoryPage: React.FC = () => {
                 <tbody className="divide-y divide-slate-100 font-medium">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={7} className="py-16 text-center text-slate-400">
+                      <td colSpan={8} className="py-16 text-center text-slate-400">
                         <div className="flex flex-col items-center justify-center gap-2">
                           <div className="w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
                           <span className="text-xs font-medium text-slate-500">Loading warehouse stock...</span>
@@ -515,13 +540,13 @@ export const InventoryPage: React.FC = () => {
                     </tr>
                   ) : filteredItems.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-16 text-center text-slate-400">
+                      <td colSpan={8} className="py-16 text-center text-slate-400">
                         <p className="font-bold text-slate-700 text-sm">No inventory records found</p>
                         <p className="text-xs text-slate-400 mt-1">Try clearing your search query or switching to 'All SKUs'.</p>
                       </td>
                     </tr>
                   ) : (
-                    filteredItems.map((item) => {
+                    stockPagination.pagedItems.map((item, idx) => {
                       const isOutOfStock = item.availableQuantity <= 0;
                       const isLowStock = item.availableQuantity <= item.lowStockThreshold;
                       const primaryImg =
@@ -530,6 +555,9 @@ export const InventoryPage: React.FC = () => {
 
                       return (
                         <tr key={item.id} className="hover:bg-slate-50/80 transition-colors group">
+                          <td className="py-4 px-4 font-mono text-slate-500 font-semibold">
+                            {getSerialNumber(stockPagination.safePage, stockPageSize, idx)}
+                          </td>
                           {/* Product Thumbnail & Name */}
                           <td className="py-4 px-6">
                             <div className="flex items-center gap-3.5">
@@ -672,6 +700,20 @@ export const InventoryPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
+
+            <Pagination
+              page={stockPagination.safePage}
+              totalPages={stockPagination.totalPages}
+              totalItems={stockPagination.totalItems}
+              pageSize={stockPageSize}
+              isLoading={isLoading}
+              onPageChange={setStockPage}
+              onPageSizeChange={(nextSize) => {
+                setStockPageSize(nextSize);
+                setStockPage(1);
+              }}
+              itemLabel="items"
+            />
           </div>
         </div>
       ) : (
@@ -693,6 +735,7 @@ export const InventoryPage: React.FC = () => {
             <table className="w-full text-left text-xs text-slate-700">
               <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
                 <tr>
+                  <th className="py-3.5 px-4 w-16">Sr. No.</th>
                   <th className="py-3.5 px-6">Timestamp</th>
                   <th className="py-3.5 px-6">Movement Type</th>
                   <th className="py-3.5 px-6">Units Changed</th>
@@ -702,17 +745,20 @@ export const InventoryPage: React.FC = () => {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {movements.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-12 text-center text-slate-400">
+                    <td colSpan={5} className="py-12 text-center text-slate-400">
                       No stock movements recorded yet.
                     </td>
                   </tr>
                 ) : (
-                  movements.map((m) => {
+                  historyPagination.pagedItems.map((m, idx) => {
                     const isPositive = m.type === 'RESTOCK' || m.type === 'PURCHASE' || m.type === 'RETURN';
                     const isDamage = m.type === 'DAMAGE';
 
                     return (
                       <tr key={m.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3.5 px-4 font-mono text-slate-500 font-semibold">
+                          {getSerialNumber(historyPagination.safePage, historyPageSize, idx)}
+                        </td>
                         <td className="py-3.5 px-6 text-slate-500 text-[11px] font-mono">
                           {new Date(m.createdAt).toLocaleString('en-IN', {
                             day: '2-digit',
@@ -753,6 +799,20 @@ export const InventoryPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          <Pagination
+            page={historyPagination.safePage}
+            totalPages={historyPagination.totalPages}
+            totalItems={historyPagination.totalItems}
+            pageSize={historyPageSize}
+            isLoading={isLoading}
+            onPageChange={setHistoryPage}
+            onPageSizeChange={(nextSize) => {
+              setHistoryPageSize(nextSize);
+              setHistoryPage(1);
+            }}
+            itemLabel="movements"
+          />
         </div>
       )}
 
@@ -781,6 +841,7 @@ export const InventoryPage: React.FC = () => {
             <table className="w-full text-left text-xs text-slate-700">
               <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
                 <tr>
+                  <th className="py-3.5 px-4 w-16">Sr. No.</th>
                   <th className="py-3.5 px-6">Product & Variant</th>
                   <th className="py-3.5 px-6">SKU Code</th>
                   <th className="py-3.5 px-6">Warehouse Stock</th>
@@ -793,7 +854,7 @@ export const InventoryPage: React.FC = () => {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {waitlist.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-16 text-center text-slate-400">
+                    <td colSpan={8} className="py-16 text-center text-slate-400">
                       <Bell className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                       <p className="font-bold text-slate-700 text-sm">No active customer waitlists</p>
                       <p className="text-xs text-slate-400 mt-1">
@@ -802,7 +863,7 @@ export const InventoryPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  waitlist.map((w) => {
+                  waitlistPagination.pagedItems.map((w, idx) => {
                     const isOut = w.availableStock <= 0;
                     const matchingItem = items.find(
                       (item) =>
@@ -815,6 +876,9 @@ export const InventoryPage: React.FC = () => {
                         key={`${w.productId}_${w.variantId || 'all'}`}
                         className="hover:bg-slate-50/80 transition-colors"
                       >
+                        <td className="py-4 px-4 font-mono text-slate-500 font-semibold">
+                          {getSerialNumber(waitlistPagination.safePage, waitlistPageSize, idx)}
+                        </td>
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-3">
                             {w.primaryImage ? (
@@ -905,6 +969,20 @@ export const InventoryPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          <Pagination
+            page={waitlistPagination.safePage}
+            totalPages={waitlistPagination.totalPages}
+            totalItems={waitlistPagination.totalItems}
+            pageSize={waitlistPageSize}
+            isLoading={isLoading}
+            onPageChange={setWaitlistPage}
+            onPageSizeChange={(nextSize) => {
+              setWaitlistPageSize(nextSize);
+              setWaitlistPage(1);
+            }}
+            itemLabel="products"
+          />
         </div>
       )}
 

@@ -34,7 +34,7 @@ export class CustomerController {
     try {
       if (!req.user) throw new UnauthorizedError('Authentication required');
       const id = paramToString(req.params.id);
-      await customerService.deleteCustomer(req.user.id, id);
+      await customerService.deleteCustomer(id);
       sendSuccess(res, null, 'Customer deleted successfully');
     } catch (error) {
       next(error);

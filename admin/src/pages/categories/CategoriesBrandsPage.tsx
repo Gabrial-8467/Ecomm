@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { Category, Brand } from '../../types/index.js';
+import { Pagination, paginateItems, getSerialNumber } from '../../components/common/Pagination.js';
 import {
   Layers,
   Award,
@@ -19,6 +20,10 @@ export const CategoriesBrandsPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [categoryPage, setCategoryPage] = useState(1);
+  const [categoryPageSize, setCategoryPageSize] = useState(10);
+  const [brandPage, setBrandPage] = useState(1);
+  const [brandPageSize, setBrandPageSize] = useState(10);
 
   // Category Modal State
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -305,6 +310,7 @@ export const CategoriesBrandsPage: React.FC = () => {
             <table className="w-full text-left text-xs text-slate-700">
               <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
                 <tr>
+                  <th className="py-3.5 px-4 w-16">Sr. No.</th>
                   <th className="py-3.5 px-6">Image</th>
                   <th className="py-3.5 px-6">Category Name & Details</th>
                   <th className="py-3.5 px-6">URL Slug</th>
@@ -316,23 +322,26 @@ export const CategoriesBrandsPage: React.FC = () => {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="py-16 text-center text-slate-400">
+                    <td colSpan={7} className="py-16 text-center text-slate-400">
                       <div className="inline-block w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full animate-spin mb-2" />
                       <p className="text-xs font-medium text-slate-500">Loading catalog categories...</p>
                     </td>
                   </tr>
                 ) : categories.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-16 text-center text-slate-400">
+                    <td colSpan={7} className="py-16 text-center text-slate-400">
                       <p className="text-sm font-semibold text-slate-600 mb-1">No categories found</p>
                       <p className="text-xs text-slate-400">Click "Add Category" above to create your first category.</p>
                     </td>
                   </tr>
                 ) : (
-                  categories.map((c) => {
+                  paginateItems(categories, categoryPage, categoryPageSize).pagedItems.map((c, idx) => {
                     const parent = categories.find((p) => p.id === c.parentId);
                     return (
                       <tr key={c.id} className="hover:bg-slate-50/80 transition-colors group">
+                        <td className="py-3.5 px-4 font-mono text-slate-500 font-semibold">
+                          {getSerialNumber(categoryPage, categoryPageSize, idx)}
+                        </td>
                         <td className="py-3.5 px-6">
                           <img
                             src={
@@ -405,6 +414,25 @@ export const CategoriesBrandsPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          {(() => {
+            const { totalItems, totalPages, safePage } = paginateItems(categories, categoryPage, categoryPageSize);
+            return (
+              <Pagination
+                page={safePage}
+                totalPages={totalPages}
+                totalItems={totalItems}
+                pageSize={categoryPageSize}
+                isLoading={isLoading}
+                onPageChange={setCategoryPage}
+                onPageSizeChange={(nextSize) => {
+                  setCategoryPageSize(nextSize);
+                  setCategoryPage(1);
+                }}
+                itemLabel="categories"
+              />
+            );
+          })()}
         </div>
       )}
 
@@ -425,6 +453,7 @@ export const CategoriesBrandsPage: React.FC = () => {
             <table className="w-full text-left text-xs text-slate-700">
               <thead className="bg-slate-50 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider text-slate-500">
                 <tr>
+                  <th className="py-3.5 px-4 w-16">Sr. No.</th>
                   <th className="py-3.5 px-6">Brand Identity & Logo</th>
                   <th className="py-3.5 px-6">Brand Name</th>
                   <th className="py-3.5 px-6">URL Slug</th>
@@ -434,21 +463,24 @@ export const CategoriesBrandsPage: React.FC = () => {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={4} className="py-16 text-center text-slate-400">
+                    <td colSpan={5} className="py-16 text-center text-slate-400">
                       <div className="inline-block w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full animate-spin mb-2" />
                       <p className="text-xs font-medium text-slate-500">Loading showroom brands...</p>
                     </td>
                   </tr>
                 ) : brands.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-16 text-center text-slate-400">
+                    <td colSpan={5} className="py-16 text-center text-slate-400">
                       <p className="text-sm font-semibold text-slate-600 mb-1">No brands registered</p>
                       <p className="text-xs text-slate-400">Click "Add Brand" above to register manufacturer brands.</p>
                     </td>
                   </tr>
                 ) : (
-                  brands.map((b) => (
+                  paginateItems(brands, brandPage, brandPageSize).pagedItems.map((b, idx) => (
                     <tr key={b.id} className="hover:bg-slate-50/80 transition-colors group">
+                      <td className="py-3.5 px-4 font-mono text-slate-500 font-semibold">
+                        {getSerialNumber(brandPage, brandPageSize, idx)}
+                      </td>
                       <td className="py-3.5 px-6">
                         {b.logo ? (
                           <img
@@ -498,6 +530,25 @@ export const CategoriesBrandsPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          {(() => {
+            const { totalItems, totalPages, safePage } = paginateItems(brands, brandPage, brandPageSize);
+            return (
+              <Pagination
+                page={safePage}
+                totalPages={totalPages}
+                totalItems={totalItems}
+                pageSize={brandPageSize}
+                isLoading={isLoading}
+                onPageChange={setBrandPage}
+                onPageSizeChange={(nextSize) => {
+                  setBrandPageSize(nextSize);
+                  setBrandPage(1);
+                }}
+                itemLabel="brands"
+              />
+            );
+          })()}
         </div>
       )}
 
