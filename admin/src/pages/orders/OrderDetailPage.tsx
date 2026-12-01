@@ -985,7 +985,10 @@ export const OrderDetailPage: React.FC = () => {
                 <div>
                   <p className="font-bold text-slate-500 uppercase mb-1">Payment Details:</p>
                   <p className="text-slate-700">
-                    Method: <strong>Cash on Delivery (COD)</strong>
+                    Method:{' '}
+                    <strong>
+                      {order.paymentMethod === 'COD' ? 'Cash on Delivery (COD)' : order.paymentMethod}
+                    </strong>
                   </p>
                   <p className="text-slate-700">
                     Status: <strong>{order.paymentStatus}</strong>
@@ -1027,6 +1030,11 @@ export const OrderDetailPage: React.FC = () => {
                 <p className="text-slate-600">
                   Subtotal: <strong className="text-slate-900">₹{Number(order.subtotal).toLocaleString('en-IN')}</strong>
                 </p>
+                {Number(order.discountAmount) > 0 && (
+                  <p className="text-emerald-700">
+                    Discount: <strong>-₹{Number(order.discountAmount).toLocaleString('en-IN')}</strong>
+                  </p>
+                )}
                 <p className="text-slate-600">
                   Delivery: <strong className="text-slate-900">₹{Number(order.deliveryCharge).toLocaleString('en-IN')}</strong>
                 </p>

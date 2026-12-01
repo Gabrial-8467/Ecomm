@@ -38,7 +38,7 @@ export const InventoryPage: React.FC = () => {
   const [selectedWaitlist, setSelectedWaitlist] = useState<WaitlistSummaryItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(searchParams.get('search') || '');
   const [filterMode, setFilterMode] = useState<'all' | 'lowStock' | 'outOfStock'>(
     searchParams.get('lowStock') === 'true' ? 'lowStock' : 'all'
   );

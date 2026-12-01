@@ -112,15 +112,21 @@ export const ProductDetailPage: React.FC = () => {
     async function fetchProduct() {
       if (!slug) return;
       setIsLoading(true);
+      setQuantity(1);
+      setPincodeResult(null);
+      setShowReviewForm(false);
+      setReviewComment('');
+      setReviewRating(5);
+      setActiveDetailsTab('overview');
+      setSelectedVariant(null);
+      setSelectedImage('');
       try {
         const response = await api.get(`/products/${slug}`);
         const data: Product = response.data?.data;
         setProduct(data);
-        if (data.variants && data.variants.length > 0) {
-          setSelectedVariant(data.variants[0]);
-        }
-        const primary = data.images.find((img) => img.isPrimary) || data.images[0];
-        if (primary) setSelectedImage(primary.url);
+        setSelectedVariant(data.variants && data.variants.length > 0 ? data.variants[0] : null);
+        const primary = data.images?.find((img) => img.isPrimary) || data.images?.[0];
+        setSelectedImage(primary ? primary.url : '');
 
         if (data.id) {
           fetchReviews(data.id);

@@ -2,6 +2,8 @@ import { prisma } from '../../config/database.js';
 import { NotFoundError } from '../../utils/errors.js';
 import { SubscribeBackInStockInput, WaitlistSummaryItem } from './back-in-stock.types.js';
 import { Prisma } from '@prisma/client';
+import { emailService } from '../notifications/email.service.js';
+import { env } from '../../config/env.js';
 
 export class BackInStockService {
   /**
@@ -19,7 +21,7 @@ export class BackInStockService {
       },
     });
 
-    if (!product || product.deletedAt) {
+    if (!product || product.deletedAt || product.status !== 'ACTIVE') {
       throw new NotFoundError('Product not found or is no longer available');
     }
 
@@ -149,12 +151,18 @@ export class BackInStockService {
       },
     });
 
-    // Simulated email & SMS dispatch log
+    const productUrl = `${env.STOREFRONT_URL}/products/${variant.product.slug}`;
     for (const sub of pendingSubs) {
-      console.log(
-        `[RESTOCK ALERT DISPATCH] Sent back-in-stock notification to ${sub.email} (${sub.phone || 'no phone'}): ` +
-        `"${variant.product.name} - ${variant.name}" is now back in stock with ${newAvailableQuantity} units!`
-      );
+      emailService
+        .sendEmail({
+          to: sub.email,
+          subject: `Back in Stock: ${variant.product.name} (${variant.name})`,
+          text: `${variant.product.name} - ${variant.name} is back in stock with ${newAvailableQuantity} units available. Shop now: ${productUrl}`,
+          html: `<p>Good news! <strong>${variant.product.name.replace(/[<>&"']/g, '')}</strong> (${variant.name.replace(/[<>&"']/g, '')}) is back in stock with <strong>${newAvailableQuantity}</strong> units available.</p><p><a href="${productUrl}">View Product</a></p>`,
+        })
+        .catch((err) => {
+          console.error(`[RESTOCK ALERT DISPATCH] Failed to send email to ${sub.email}:`, err);
+        });
     }
 
     return {

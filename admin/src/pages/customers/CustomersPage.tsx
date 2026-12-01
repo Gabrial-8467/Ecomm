@@ -276,8 +276,24 @@ export const CustomersPage: React.FC = () => {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                            c.status === 'ACTIVE'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : c.status === 'SUSPENDED' || c.status === 'BLOCKED'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-zinc-100 text-zinc-600 border-zinc-200'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              c.status === 'ACTIVE'
+                                ? 'bg-emerald-500'
+                                : c.status === 'SUSPENDED' || c.status === 'BLOCKED'
+                                  ? 'bg-rose-500'
+                                  : 'bg-zinc-400'
+                            }`}
+                          />
                           <span className="capitalize">{c.status.toLowerCase()}</span>
                         </span>
                       </td>
@@ -445,7 +461,8 @@ export const CustomersPage: React.FC = () => {
                     <p className="text-xl font-bold text-amber-900 font-serif">
                       ₹
                       {customerDetail.orders
-                        ?.reduce((acc: number, o: any) => acc + Number(o.totalAmount || 0), 0)
+                        ?.filter((o: any) => o.status !== 'CANCELLED' && o.status !== 'RETURNED')
+                        .reduce((acc: number, o: any) => acc + Number(o.totalAmount || 0), 0)
                         .toLocaleString('en-IN')}
                     </p>
                   </div>

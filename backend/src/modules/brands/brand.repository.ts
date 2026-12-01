@@ -12,9 +12,12 @@ export class BrandRepository {
     });
   }
 
-  async findBySlug(slug: string) {
-    return prisma.brand.findUnique({
-      where: { slug },
+  async findBySlug(slug: string, includeInactive = false) {
+    return prisma.brand.findFirst({
+      where: {
+        slug,
+        ...(includeInactive ? {} : { isActive: true }),
+      },
       include: {
         _count: { select: { products: true } },
       },

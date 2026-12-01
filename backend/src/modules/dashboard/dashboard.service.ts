@@ -2,12 +2,10 @@ import { prisma } from '../../config/database.js';
 
 export class DashboardService {
   async getMetrics() {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 13);
-    sevenDaysAgo.setHours(0, 0, 0, 0);
+    const now = new Date();
+    const fourteenDaysAgo = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 13, 0, 0, 0, 0)
+    );
 
     const [
       totalOrders,
@@ -17,7 +15,7 @@ export class DashboardService {
       cancelledOrders,
       totalCustomers,
       totalProducts,
-      lowStockCount,
+      inventoryRecords,
       recentOrders,
       revenueResult,
       recentOrdersForTrend,
@@ -31,15 +29,31 @@ export class DashboardService {
       prisma.order.count({ where: { status: 'CANCELLED' } }),
       prisma.user.count({ where: { role: 'CUSTOMER' } }),
       prisma.product.count({ where: { deletedAt: null } }),
-      prisma.inventory.count({
+      prisma.inventory.findMany({
         where: {
-          availableQuantity: { lte: 5 },
+          variant: {
+            isActive: true,
+            product: { deletedAt: null },
+          },
+        },
+        select: {
+          availableQuantity: true,
+          lowStockThreshold: true,
         },
       }),
       prisma.order.findMany({
         take: 6,
         orderBy: { createdAt: 'desc' },
-        include: {
+        select: {
+          id: true,
+          orderNumber: true,
+          customerName: true,
+          customerPhone: true,
+          status: true,
+          paymentMethod: true,
+          paymentStatus: true,
+          totalAmount: true,
+          createdAt: true,
           items: true,
         },
       }),
@@ -53,8 +67,8 @@ export class DashboardService {
       }),
       prisma.order.findMany({
         where: {
-          createdAt: { gte: sevenDaysAgo },
-          status: { notIn: ['CANCELLED'] },
+          createdAt: { gte: fourteenDaysAgo },
+          status: { notIn: ['CANCELLED', 'RETURNED'] },
         },
         select: {
           createdAt: true,
@@ -71,6 +85,11 @@ export class DashboardService {
       }),
       prisma.orderItem.groupBy({
         by: ['productName'],
+        where: {
+          order: {
+            status: { notIn: ['CANCELLED', 'RETURNED'] },
+          },
+        },
         _sum: {
           quantity: true,
           totalPrice: true,
@@ -84,15 +103,24 @@ export class DashboardService {
       }),
     ]);
 
+    const lowStockCount = inventoryRecords.filter(
+      (inv) => inv.availableQuantity <= inv.lowStockThreshold
+    ).length;
+
     const totalRevenue = Number(revenueResult._sum.totalAmount || 0);
 
-    // Build day-by-day sales trend for the last 14 days
+    // Build day-by-day sales trend for the last 14 UTC days
     const trendMap = new Map<string, { date: string; label: string; revenue: number; orders: number }>();
     for (let i = 13; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
+      const d = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i)
+      );
       const key = d.toISOString().split('T')[0];
-      const label = d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
+      const label = d.toLocaleDateString('en-IN', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      });
       trendMap.set(key, { date: key, label, revenue: 0, orders: 0 });
     }
 

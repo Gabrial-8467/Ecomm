@@ -286,7 +286,7 @@ export const EditProductPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <a
-            href={`http://localhost:5173/products/${product.slug}`}
+            href={`${import.meta.env.VITE_STOREFRONT_URL || 'http://localhost:5173'}/products/${product.slug}`}
             target="_blank"
             rel="noopener noreferrer"
             className="px-3.5 py-2 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"

@@ -11,7 +11,11 @@ export class CategoryRepository {
           orderBy: { sortOrder: 'asc' },
         },
         _count: {
-          select: { products: true },
+          select: {
+            products: {
+              where: includeInactive ? { deletedAt: null } : { deletedAt: null, status: 'ACTIVE' },
+            },
+          },
         },
       },
       orderBy: { sortOrder: 'asc' },
@@ -30,24 +34,35 @@ export class CategoryRepository {
           orderBy: { sortOrder: 'asc' },
         },
         _count: {
-          select: { products: true },
+          select: {
+            products: {
+              where: includeInactive ? { deletedAt: null } : { deletedAt: null, status: 'ACTIVE' },
+            },
+          },
         },
       },
       orderBy: { sortOrder: 'asc' },
     });
   }
 
-  async findBySlug(slug: string) {
-    return prisma.category.findUnique({
-      where: { slug },
+  async findBySlug(slug: string, includeInactive = false) {
+    return prisma.category.findFirst({
+      where: {
+        slug,
+        ...(includeInactive ? {} : { isActive: true }),
+      },
       include: {
         parent: true,
         children: {
-          where: { isActive: true },
+          where: includeInactive ? undefined : { isActive: true },
           orderBy: { sortOrder: 'asc' },
         },
         _count: {
-          select: { products: true },
+          select: {
+            products: {
+              where: includeInactive ? { deletedAt: null } : { deletedAt: null, status: 'ACTIVE' },
+            },
+          },
         },
       },
     });

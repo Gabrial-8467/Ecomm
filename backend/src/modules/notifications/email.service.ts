@@ -8,6 +8,15 @@ interface EmailPayload {
   text?: string;
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export class EmailNotificationService {
   private transporter: Transporter | null = null;
   private isConfigured = false;
@@ -55,7 +64,7 @@ export class EmailNotificationService {
         return { success: true };
       } catch (error) {
         console.error(`[EMAIL SERVICE] Failed to deliver email via SMTP to ${payload.to}:`, error);
-        // Fall back to simulation output
+        return { success: false, error };
       }
     }
 
@@ -85,8 +94,8 @@ export class EmailNotificationService {
         (item: any) => `
         <tr>
           <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0;">
-            <strong style="color: #111;">${item.productName}</strong><br/>
-            <span style="font-size: 12px; color: #666;">${item.variantName} (SKU: ${item.sku})</span>
+            <strong style="color: #111;">${escapeHtml(item.productName)}</strong><br/>
+            <span style="font-size: 12px; color: #666;">${escapeHtml(item.variantName)} (SKU: ${escapeHtml(item.sku)})</span>
           </td>
           <td style="padding: 10px 0; border-bottom: 1px solid #f0f0f0; text-align: center; color: #444;">
             ${item.quantity}
@@ -113,7 +122,7 @@ export class EmailNotificationService {
               Order Confirmed • #${order.orderNumber}
             </div>
 
-            <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #111;">Thank You for Your Order, ${order.customerName}!</h2>
+            <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #111;">Thank You for Your Order, ${escapeHtml(order.customerName)}!</h2>
             <p style="margin: 0 0 24px; font-size: 14px; color: #525252; line-height: 1.6;">
               Your order has been received and scheduled with our master craftsmen and logistics team.
             </p>
@@ -122,11 +131,11 @@ export class EmailNotificationService {
               <table style="width: 100%; font-size: 13px;">
                 <tr>
                   <td style="color: #6b7280; padding-bottom: 6px;">Fulfillment Type:</td>
-                  <td style="font-weight: bold; text-align: right; color: #111;">${order.fulfillmentType}</td>
+                  <td style="font-weight: bold; text-align: right; color: #111;">${escapeHtml(order.fulfillmentType)}</td>
                 </tr>
                 <tr>
                   <td style="color: #6b7280; padding-bottom: 6px;">Delivery Slot:</td>
-                  <td style="font-weight: bold; text-align: right; color: #111;">${order.deliveryTimeSlot || 'Standard Delivery'}</td>
+                  <td style="font-weight: bold; text-align: right; color: #111;">${escapeHtml(order.deliveryTimeSlot || 'Standard Delivery')}</td>
                 </tr>
                 <tr>
                   <td style="color: #6b7280;">Free Showroom Assembly:</td>
@@ -225,15 +234,15 @@ export class EmailNotificationService {
               <table style="width: 100%;">
                 <tr>
                   <td style="color: #6b7280; padding-bottom: 6px;">Delivery Personnel:</td>
-                  <td style="font-weight: bold; text-align: right; color: #111;">${order.deliveryAgentName || 'Grand Living White Glove Crew'}</td>
+                  <td style="font-weight: bold; text-align: right; color: #111;">${escapeHtml(order.deliveryAgentName || 'Grand Living White Glove Crew')}</td>
                 </tr>
                 <tr>
                   <td style="color: #6b7280; padding-bottom: 6px;">Driver Contact:</td>
-                  <td style="font-weight: bold; text-align: right; color: #111;">${order.deliveryAgentPhone || '+91 98765 43210'}</td>
+                  <td style="font-weight: bold; text-align: right; color: #111;">${escapeHtml(order.deliveryAgentPhone || '+91 98765 43210')}</td>
                 </tr>
                 <tr>
                   <td style="color: #6b7280;">Preferred Window:</td>
-                  <td style="font-weight: bold; text-align: right; color: #111;">${order.deliveryTimeSlot || 'Today'}</td>
+                  <td style="font-weight: bold; text-align: right; color: #111;">${escapeHtml(order.deliveryTimeSlot || 'Today')}</td>
                 </tr>
               </table>
             </div>

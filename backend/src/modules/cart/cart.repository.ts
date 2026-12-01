@@ -2,8 +2,10 @@ import { prisma } from '../../config/database.js';
 
 export class CartRepository {
   async getOrCreateCart(userId: string) {
-    let cart = await prisma.cart.findUnique({
+    return prisma.cart.upsert({
       where: { userId },
+      create: { userId },
+      update: {},
       include: {
         items: {
           include: {
@@ -15,6 +17,7 @@ export class CartRepository {
                     name: true,
                     slug: true,
                     status: true,
+                    deletedAt: true,
                     images: { where: { isPrimary: true }, take: 1 },
                   },
                 },
@@ -25,34 +28,6 @@ export class CartRepository {
         },
       },
     });
-
-    if (!cart) {
-      cart = await prisma.cart.create({
-        data: { userId },
-        include: {
-          items: {
-            include: {
-              variant: {
-                include: {
-                  product: {
-                    select: {
-                      id: true,
-                      name: true,
-                      slug: true,
-                      status: true,
-                      images: { where: { isPrimary: true }, take: 1 },
-                    },
-                  },
-                  inventory: true,
-                },
-              },
-            },
-          },
-        },
-      });
-    }
-
-    return cart;
   }
 
   async findCartItem(cartId: string, variantId: string) {

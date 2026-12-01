@@ -13,7 +13,11 @@ export class CartService {
     const enrichedItems = cart.items.map((item) => {
       const price = Number(item.variant.price);
       const total = price * item.quantity;
-      const isAvailable = (item.variant.inventory?.availableQuantity || 0) >= item.quantity;
+      const isAvailable =
+        item.variant.isActive &&
+        !item.variant.product.deletedAt &&
+        item.variant.product.status === 'ACTIVE' &&
+        (item.variant.inventory?.availableQuantity || 0) >= item.quantity;
 
       subtotal += total;
 
@@ -52,7 +56,7 @@ export class CartService {
       include: { inventory: true, product: true },
     });
 
-    if (!variant || !variant.isActive || variant.product.deletedAt) {
+    if (!variant || !variant.isActive || variant.product.deletedAt || variant.product.status !== 'ACTIVE') {
       throw new NotFoundError('Product variant not available');
     }
 
@@ -66,6 +70,9 @@ export class CartService {
 
     if (existingItem) {
       const newTotalQuantity = existingItem.quantity + input.quantity;
+      if (newTotalQuantity > 20) {
+        throw new BadRequestError('Maximum 20 units per variant allowed in cart');
+      }
       if (newTotalQuantity > available) {
         throw new BadRequestError(`Cannot add more than ${available} items to cart`);
       }

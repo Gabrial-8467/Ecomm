@@ -68,14 +68,22 @@ export const ProductsPage: React.FC = () => {
     fetchProducts();
   }, [categoryParam, brandParam, searchParam, minPriceParam, maxPriceParam, sortParam, inStockParam]);
 
+  const updateParams = (updates: Record<string, string | undefined>) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(updates)) {
+        if (value !== undefined && value !== '') {
+          next.set(key, value);
+        } else {
+          next.delete(key);
+        }
+      }
+      return next;
+    });
+  };
+
   const updateParam = (key: string, value: string | undefined) => {
-    const next = new URLSearchParams(searchParams);
-    if (value !== undefined && value !== '') {
-      next.set(key, value);
-    } else {
-      next.delete(key);
-    }
-    setSearchParams(next);
+    updateParams({ [key]: value });
   };
 
   const handleClearAll = () => {
@@ -150,8 +158,7 @@ export const ProductsPage: React.FC = () => {
             onCategoryChange={(slug) => updateParam('category', slug)}
             onBrandChange={(slug) => updateParam('brand', slug)}
             onPriceChange={(min, max) => {
-              updateParam('minPrice', min);
-              updateParam('maxPrice', max);
+              updateParams({ minPrice: min, maxPrice: max });
             }}
             onStockChange={(inStock) => updateParam('inStock', inStock ? 'true' : undefined)}
             onSortChange={(sort) => updateParam('sort', sort)}
@@ -219,8 +226,7 @@ export const ProductsPage: React.FC = () => {
               onCategoryChange={(slug) => updateParam('category', slug)}
               onBrandChange={(slug) => updateParam('brand', slug)}
               onPriceChange={(min, max) => {
-                updateParam('minPrice', min);
-                updateParam('maxPrice', max);
+                updateParams({ minPrice: min, maxPrice: max });
               }}
               onStockChange={(inStock) => updateParam('inStock', inStock ? 'true' : undefined)}
               onSortChange={(sort) => updateParam('sort', sort)}

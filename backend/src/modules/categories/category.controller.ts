@@ -9,9 +9,10 @@ export class CategoryController {
   async getAll(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const tree = req.query.tree === 'true';
+      const includeInactive = req.clientApp === 'admin' && req.query.includeInactive !== 'false';
       const categories = tree
-        ? await categoryService.getCategoryTree()
-        : await categoryService.getAllCategories();
+        ? await categoryService.getCategoryTree(includeInactive)
+        : await categoryService.getAllCategories(includeInactive);
       sendSuccess(res, categories);
     } catch (error) {
       next(error);
@@ -21,7 +22,8 @@ export class CategoryController {
   async getBySlug(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const slug = paramToString(req.params.slug);
-      const category = await categoryService.getCategoryBySlug(slug);
+      const includeInactive = req.clientApp === 'admin';
+      const category = await categoryService.getCategoryBySlug(slug, includeInactive);
       sendSuccess(res, category);
     } catch (error) {
       next(error);

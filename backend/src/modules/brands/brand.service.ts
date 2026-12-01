@@ -17,8 +17,8 @@ export class BrandService {
     return this.brandRepo.findAll(includeInactive);
   }
 
-  async getBrandBySlug(slug: string) {
-    const brand = await this.brandRepo.findBySlug(slug);
+  async getBrandBySlug(slug: string, includeInactive = false) {
+    const brand = await this.brandRepo.findBySlug(slug, includeInactive);
     if (!brand) {
       throw new NotFoundError('Brand not found');
     }
@@ -27,7 +27,7 @@ export class BrandService {
 
   async createBrand(input: CreateBrandInput) {
     const slug = input.slug ? this.slugify(input.slug) : this.slugify(input.name);
-    const existing = await this.brandRepo.findBySlug(slug);
+    const existing = await this.brandRepo.findBySlug(slug, true);
     if (existing) {
       throw new ConflictError('A brand with this slug already exists');
     }
@@ -46,7 +46,7 @@ export class BrandService {
 
     if (input.slug) {
       const slug = this.slugify(input.slug);
-      const existing = await this.brandRepo.findBySlug(slug);
+      const existing = await this.brandRepo.findBySlug(slug, true);
       if (existing && existing.id !== id) {
         throw new ConflictError('Brand slug already taken');
       }

@@ -8,7 +8,8 @@ const brandService = new BrandService();
 export class BrandController {
   async getAll(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const brands = await brandService.getAllBrands(req.query.includeInactive === 'true');
+      const includeInactive = req.clientApp === 'admin' && req.query.includeInactive === 'true';
+      const brands = await brandService.getAllBrands(includeInactive);
       sendSuccess(res, brands);
     } catch (error) {
       next(error);
@@ -18,7 +19,8 @@ export class BrandController {
   async getBySlug(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const slug = paramToString(req.params.slug);
-      const brand = await brandService.getBrandBySlug(slug);
+      const includeInactive = req.clientApp === 'admin';
+      const brand = await brandService.getBrandBySlug(slug, includeInactive);
       sendSuccess(res, brand);
     } catch (error) {
       next(error);

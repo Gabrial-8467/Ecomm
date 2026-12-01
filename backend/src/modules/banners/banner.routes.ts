@@ -1,9 +1,39 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { prisma } from '../../config/database.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/role.js';
+import { validate } from '../../middleware/validate.js';
 import { sendSuccess, sendCreated } from '../../utils/response.js';
-import { NotFoundError, BadRequestError } from '../../utils/errors.js';
+import { NotFoundError } from '../../utils/errors.js';
+
+const safeUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((val) => val.startsWith('/') || /^https?:\/\//i.test(val), {
+    message: 'URL must start with /, http://, or https://',
+  });
+
+const createBannerSchema = z.object({
+  title: z.string().trim().min(1, 'Banner title is required').max(200),
+  subtitle: z.string().trim().max(300).nullable().optional(),
+  imageUrl: safeUrlSchema,
+  linkUrl: safeUrlSchema.nullable().optional(),
+  position: z.string().trim().min(1).max(50).optional(),
+  isActive: z.boolean().optional(),
+  sortOrder: z.coerce.number().int().min(0).max(10000).optional(),
+});
+
+const updateBannerSchema = z.object({
+  title: z.string().trim().min(1, 'Banner title cannot be empty').max(200).optional(),
+  subtitle: z.string().trim().max(300).nullable().optional(),
+  imageUrl: safeUrlSchema.optional(),
+  linkUrl: safeUrlSchema.nullable().optional(),
+  position: z.string().trim().min(1).max(50).optional(),
+  isActive: z.boolean().optional(),
+  sortOrder: z.coerce.number().int().min(0).max(10000).optional(),
+});
 
 async function listActiveBanners(_req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -29,17 +59,14 @@ async function listAllBanners(_req: Request, res: Response, next: NextFunction):
 async function createBanner(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { title, subtitle, imageUrl, linkUrl, position, isActive, sortOrder } = req.body;
-    if (!title || !imageUrl) {
-      throw new BadRequestError('Banner title and image URL are required');
-    }
 
     const banner = await prisma.banner.create({
       data: {
-        title: title.trim(),
-        subtitle: subtitle?.trim() || null,
-        imageUrl: imageUrl.trim(),
-        linkUrl: linkUrl?.trim() || '/products',
-        position: position?.trim() || 'hero',
+        title,
+        subtitle: subtitle || null,
+        imageUrl,
+        linkUrl: linkUrl || '/products',
+        position: position || 'hero',
         isActive: isActive !== undefined ? Boolean(isActive) : true,
         sortOrder: sortOrder !== undefined ? Number(sortOrder) : 0,
       },
@@ -64,11 +91,11 @@ async function updateBanner(req: Request, res: Response, next: NextFunction): Pr
     const banner = await prisma.banner.update({
       where: { id },
       data: {
-        ...(title && { title: title.trim() }),
-        ...(subtitle !== undefined && { subtitle: subtitle?.trim() || null }),
-        ...(imageUrl && { imageUrl: imageUrl.trim() }),
-        ...(linkUrl !== undefined && { linkUrl: linkUrl?.trim() || null }),
-        ...(position && { position: position.trim() }),
+        ...(title !== undefined && { title }),
+        ...(subtitle !== undefined && { subtitle: subtitle || null }),
+        ...(imageUrl !== undefined && { imageUrl }),
+        ...(linkUrl !== undefined && { linkUrl: linkUrl || null }),
+        ...(position !== undefined && { position }),
         ...(isActive !== undefined && { isActive: Boolean(isActive) }),
         ...(sortOrder !== undefined && { sortOrder: Number(sortOrder) }),
       },
@@ -98,8 +125,8 @@ async function deleteBanner(req: Request, res: Response, next: NextFunction): Pr
 export const adminBannerRoutes = Router();
 
 adminBannerRoutes.get('/', requireAuth, requireRole('ADMIN', 'STAFF'), listAllBanners);
-adminBannerRoutes.post('/', requireAuth, requireRole('ADMIN', 'STAFF'), createBanner);
-adminBannerRoutes.put('/:id', requireAuth, requireRole('ADMIN', 'STAFF'), updateBanner);
+adminBannerRoutes.post('/', requireAuth, requireRole('ADMIN', 'STAFF'), validate({ body: createBannerSchema }), createBanner);
+adminBannerRoutes.put('/:id', requireAuth, requireRole('ADMIN', 'STAFF'), validate({ body: updateBannerSchema }), updateBanner);
 adminBannerRoutes.delete('/:id', requireAuth, requireRole('ADMIN'), deleteBanner);
 
 export const storefrontBannerRoutes = Router();
