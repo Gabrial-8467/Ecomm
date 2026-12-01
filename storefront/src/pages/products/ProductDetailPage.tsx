@@ -117,7 +117,7 @@ export const ProductDetailPage: React.FC = () => {
       setShowReviewForm(false);
       setReviewComment('');
       setReviewRating(5);
-      setActiveDetailsTab('overview');
+      setActiveDetailsTab('specs');
       setSelectedVariant(null);
       setSelectedImage('');
       try {

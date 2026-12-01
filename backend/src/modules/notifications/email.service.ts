@@ -64,7 +64,7 @@ export class EmailNotificationService {
         return { success: true };
       } catch (error) {
         console.error(`[EMAIL SERVICE] Failed to deliver email via SMTP to ${payload.to}:`, error);
-        return { success: false, error };
+        return { success: false };
       }
     }
 
