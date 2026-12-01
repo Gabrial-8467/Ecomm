@@ -97,11 +97,26 @@ export class ReviewRepository {
     });
   }
 
-  async findAllForAdmin(page = 1, limit = 20) {
+  async findAllForAdmin(page = 1, limit = 20, status?: string, search?: string) {
     const skip = (page - 1) * limit;
+    const where: Record<string, any> = {};
+
+    if (status === 'pending') where.isApproved = false;
+    else if (status === 'approved') where.isApproved = true;
+
+    if (search && search.trim()) {
+      const q = search.trim();
+      where.OR = [
+        { comment: { contains: q, mode: 'insensitive' } },
+        { product: { name: { contains: q, mode: 'insensitive' } } },
+        { user: { name: { contains: q, mode: 'insensitive' } } },
+        { user: { email: { contains: q, mode: 'insensitive' } } },
+      ];
+    }
 
     const [reviews, total] = await Promise.all([
       prisma.review.findMany({
+        where,
         skip,
         take: limit,
         include: {
@@ -124,7 +139,7 @@ export class ReviewRepository {
           createdAt: 'desc',
         },
       }),
-      prisma.review.count(),
+      prisma.review.count({ where }),
     ]);
 
     return {

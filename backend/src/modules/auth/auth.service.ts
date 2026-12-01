@@ -97,8 +97,8 @@ export class AuthService {
     }
 
     let isValid = await bcrypt.compare(input.password, user.passwordHash);
-    if (!isValid) {
-      // Support common demo password variations gracefully (Admin@12345 vs Admin@123456)
+    if (!isValid && process.env.NODE_ENV !== 'production') {
+      // Support common demo password variations gracefully in non-production environments
       if (input.password === 'Admin@12345' || input.password === 'Admin@123456') {
         const alt = input.password === 'Admin@12345' ? 'Admin@123456' : 'Admin@12345';
         isValid = await bcrypt.compare(alt, user.passwordHash);
@@ -142,7 +142,7 @@ export class AuthService {
     return { user: summary, tokens };
   }
 
-  async refresh(refreshToken: string, userAgent?: string, ipAddress?: string, clientApp?: 'admin' | 'storefront'): Promise<{ accessToken: string; newRefreshToken: string }> {
+  async refresh(refreshToken: string, userAgent?: string, ipAddress?: string, clientApp?: 'admin' | 'storefront'): Promise<{ accessToken: string; newRefreshToken: string | null }> {
     const refreshTokenHash = this.hashToken(refreshToken);
     const session = await this.authRepo.findSession(refreshTokenHash);
 
@@ -190,7 +190,10 @@ export class AuthService {
       });
     }
 
-    return { accessToken: tokens.accessToken, newRefreshToken: tokens.refreshToken };
+    return {
+      accessToken: tokens.accessToken,
+      newRefreshToken: isRecentRevocation ? null : tokens.refreshToken,
+    };
   }
 
   async logout(refreshToken?: string): Promise<void> {

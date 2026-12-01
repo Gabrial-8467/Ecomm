@@ -18,11 +18,11 @@ const fileFilter = (
   file: Express.Multer.File,
   cb: multer.FileFilterCallback
 ) => {
-  const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'];
+  const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
   if (allowedMimes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new BadRequestError('Only image files (JPEG, PNG, WEBP, GIF, SVG) are allowed'));
+    cb(new BadRequestError('Only image files (JPEG, PNG, WEBP, GIF) are allowed'));
   }
 };
 

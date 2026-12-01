@@ -84,7 +84,9 @@ export class AuthController {
       const ipAddress = req.ip;
       const { accessToken, newRefreshToken } = await authService.refresh(token, userAgent, ipAddress, clientApp);
 
-      res.cookie(cookieName, newRefreshToken, COOKIE_OPTIONS);
+      if (newRefreshToken) {
+        res.cookie(cookieName, newRefreshToken, COOKIE_OPTIONS);
+      }
       sendSuccess(res, { accessToken }, 'Token refreshed successfully');
     } catch (error) {
       next(error);

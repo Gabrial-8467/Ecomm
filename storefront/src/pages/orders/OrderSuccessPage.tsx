@@ -56,7 +56,7 @@ export const OrderSuccessPage: React.FC = () => {
 
   // Return / Replacement Request
   const [returnModalOpen, setReturnModalOpen] = useState(false);
-  const [returnReason, setReturnReason] = useState('Transit Damage (Scratched, chipped wood, or dent)');
+  const [returnReason, setReturnReason] = useState('Transit Damage (Chipped wood, scratches, or dent)');
   const [returnDetails, setReturnDetails] = useState('');
   const [returnImages, setReturnImages] = useState<string[]>([]);
   const [selectedReturnItems, setSelectedReturnItems] = useState<Record<string, number>>({});

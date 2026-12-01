@@ -27,8 +27,8 @@ export const imageSchema = z.object({
 export const createProductSchema = z.object({
   name: z.string().min(2, 'Product name is required').max(200),
   slug: z.string().optional(),
-  description: z.string().optional(),
-  shortDescription: z.string().max(300).optional(),
+  description: z.string().nullable().optional(),
+  shortDescription: z.string().max(300).nullable().optional(),
   categoryId: z.string().min(1, 'Category is required'),
   brandId: z.string().optional(),
   status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE', 'OUT_OF_STOCK']).default('DRAFT'),
@@ -42,8 +42,8 @@ export const createProductSchema = z.object({
 export const updateProductSchema = z.object({
   name: z.string().min(2).max(200).optional(),
   slug: z.string().optional(),
-  description: z.string().optional(),
-  shortDescription: z.string().max(300).optional(),
+  description: z.string().nullable().optional(),
+  shortDescription: z.string().max(300).nullable().optional(),
   categoryId: z.string().optional(),
   brandId: z.string().nullable().optional(),
   status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE', 'OUT_OF_STOCK']).optional(),

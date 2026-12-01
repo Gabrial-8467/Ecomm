@@ -70,7 +70,9 @@ export const BackInStockModal: React.FC<BackInStockModalProps> = ({
       toast.success(data.message || 'Subscribed for restock notification!');
     } catch (err: any) {
       const message =
-        err.response?.data?.message || 'Failed to register for restock alert. Please try again.';
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        'Failed to register for restock alert. Please try again.';
       toast.error(message);
     } finally {
       setIsSubmitting(false);

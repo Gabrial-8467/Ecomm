@@ -170,8 +170,8 @@ export const EditProductPage: React.FC = () => {
     try {
       const payload = {
         name: name.trim(),
-        shortDescription: shortDescription.trim() || undefined,
-        description: description.trim() || undefined,
+        shortDescription: shortDescription.trim() || null,
+        description: description.trim() || null,
         categoryId,
         brandId: brandId || null,
         status,

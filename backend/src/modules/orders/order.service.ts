@@ -1,7 +1,7 @@
 import { OrderRepository } from './order.repository.js';
 import { CheckoutInput, OrderQueryFilter, UpdateOrderStatusInput } from './order.types.js';
 import { prisma } from '../../config/database.js';
-import { BadRequestError, NotFoundError, UnprocessableEntityError } from '../../utils/errors.js';
+import { BadRequestError, ConflictError, NotFoundError, UnprocessableEntityError } from '../../utils/errors.js';
 import { generateOrderNumber } from '../../utils/order-number.js';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
 import { backInStockService } from '../back-in-stock/back-in-stock.service.js';
@@ -27,7 +27,7 @@ export class OrderService {
 
   async checkout(userId: string, input: CheckoutInput, idempotencyKey?: string) {
     if (idempotencyKey) {
-      const existing = await this.orderRepo.findByIdempotencyKey(idempotencyKey);
+      const existing = await this.orderRepo.findByIdempotencyKey(idempotencyKey, userId);
       if (existing) {
         return existing;
       }
@@ -110,6 +110,7 @@ export class OrderService {
     // 6. Handle optional coupon
     let discountAmount = 0;
     let couponIdToRedeem: string | null = null;
+    let couponUsageLimit: number | null = null;
     if (input.couponCode) {
       const coupon = await prisma.coupon.findUnique({
         where: { code: input.couponCode.toUpperCase() },
@@ -138,13 +139,16 @@ export class OrderService {
         discountAmount = Number(coupon.discountValue);
       }
 
+      discountAmount = Math.min(discountAmount, subtotal);
       couponIdToRedeem = coupon.id;
+      couponUsageLimit = coupon.usageLimit;
     }
 
     const deliveryCharge = isStorePickup ? 0 : Number(deliveryZone?.deliveryCharge || 0);
     // Estimated 18% GST on furniture & electronics
-    const taxAmount = Math.round(((subtotal - discountAmount) * 0.18) * 100) / 100;
-    const totalAmount = Math.max(0, subtotal - discountAmount + deliveryCharge + taxAmount);
+    const taxableAmount = Math.max(0, subtotal - discountAmount);
+    const taxAmount = Math.round(taxableAmount * 0.18 * 100) / 100;
+    const totalAmount = Math.max(0, taxableAmount + deliveryCharge + taxAmount);
     const orderNumber = generateOrderNumber();
 
     const deliveryAddress = isStorePickup
@@ -263,12 +267,20 @@ export class OrderService {
         },
       });
 
-      // Step E: Redeem coupon if used
+      // Step E: Redeem coupon atomically if used
       if (couponIdToRedeem) {
-        await tx.coupon.update({
-          where: { id: couponIdToRedeem },
+        const couponUpdate = await tx.coupon.updateMany({
+          where: {
+            id: couponIdToRedeem,
+            isActive: true,
+            ...(couponUsageLimit ? { usedCount: { lt: couponUsageLimit } } : {}),
+          },
           data: { usedCount: { increment: 1 } },
         });
+
+        if (couponUpdate.count !== 1) {
+          throw new BadRequestError('Coupon usage limit reached');
+        }
 
         await tx.couponRedemption.create({
           data: {
@@ -345,10 +357,23 @@ export class OrderService {
     }
 
     return prisma.$transaction(async (tx) => {
-      // Step A: Restore reserved stock
+      // Step A: Atomically claim the cancellation transition
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: order.status },
+        data: {
+          status: 'CANCELLED',
+          cancelledAt: new Date(),
+          cancelReason: reason,
+        },
+      });
+      if (claimed.count !== 1) {
+        throw new ConflictError('Order status changed concurrently. Please refresh and try again.');
+      }
+
+      // Step B: Restore reserved stock
       for (const item of order.items) {
-        await tx.inventory.update({
-          where: { variantId: item.variantId },
+        await tx.inventory.updateMany({
+          where: { variantId: item.variantId, reservedQuantity: { gte: item.quantity } },
           data: {
             reservedQuantity: { decrement: item.quantity },
             availableQuantity: { increment: item.quantity },
@@ -371,16 +396,6 @@ export class OrderService {
         }
       }
 
-      // Step B: Update order record
-      const updatedOrder = await tx.order.update({
-        where: { id: order.id },
-        data: {
-          status: 'CANCELLED',
-          cancelledAt: new Date(),
-          cancelReason: reason,
-        },
-      });
-
       // Step C: Record status history
       await tx.orderStatusHistory.create({
         data: {
@@ -392,7 +407,14 @@ export class OrderService {
         },
       });
 
-      return updatedOrder;
+      return tx.order.findUnique({
+        where: { id: order.id },
+        include: {
+          items: true,
+          statusHistory: { orderBy: { createdAt: 'desc' } },
+          deliveryZone: true,
+        },
+      });
     });
   }
 
@@ -560,8 +582,9 @@ export class OrderService {
         finalAdminNote = finalAdminNote ? `${finalAdminNote} | ${bypassStamp}` : bypassStamp;
       }
 
-      const updated = await tx.order.update({
-        where: { id: order.id },
+      // Atomically claim status transition before side effects
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: currentStatus },
         data: {
           status: targetStatus,
           adminNote: finalAdminNote,
@@ -577,6 +600,12 @@ export class OrderService {
           }),
         },
       });
+
+      if (claimed.count !== 1) {
+        throw new ConflictError('Order status changed concurrently. Please refresh and try again.');
+      }
+
+      const updated = await tx.order.findUnique({ where: { id: order.id } });
 
       await tx.orderStatusHistory.create({
         data: {
@@ -667,23 +696,35 @@ export class OrderService {
     const totalOrderQty = order.items.reduce((sum, it) => sum + it.quantity, 0);
 
     if (items && Array.isArray(items) && items.length > 0) {
+      // Aggregate quantities per orderItemId to prevent duplicate-entry quantity bypass
+      const aggregatedQtyByItem = new Map<string, number>();
+      for (const retIt of items) {
+        if (!Number.isInteger(retIt.quantity) || retIt.quantity < 1) {
+          throw new BadRequestError('Return quantity must be a positive integer');
+        }
+        aggregatedQtyByItem.set(
+          retIt.orderItemId,
+          (aggregatedQtyByItem.get(retIt.orderItemId) || 0) + retIt.quantity
+        );
+      }
+
       let totalReturnQty = 0;
       let calculatedRefund = 0;
 
-      returnItemsPayload = items.map((retIt) => {
-        const match = order.items.find((i) => i.id === retIt.orderItemId);
+      returnItemsPayload = Array.from(aggregatedQtyByItem.entries()).map(([orderItemId, qty]) => {
+        const match = order.items.find((i) => i.id === orderItemId);
         if (!match) {
-          throw new BadRequestError(`Invalid item selected for return: ${retIt.orderItemId}`);
+          throw new BadRequestError(`Invalid item selected for return: ${orderItemId}`);
         }
         const remainingQty = match.quantity - match.returnedQuantity;
-        if (retIt.quantity > remainingQty) {
+        if (qty > remainingQty) {
           throw new BadRequestError(
-            `Return quantity (${retIt.quantity}) exceeds remaining delivered quantity (${remainingQty}) for ${match.productName}`
+            `Return quantity (${qty}) exceeds remaining delivered quantity (${remainingQty}) for ${match.productName}`
           );
         }
 
-        totalReturnQty += retIt.quantity;
-        const itemRefund = Number(match.unitPrice) * retIt.quantity;
+        totalReturnQty += qty;
+        const itemRefund = Number(match.unitPrice) * qty;
         calculatedRefund += itemRefund;
 
         return {
@@ -693,14 +734,20 @@ export class OrderService {
           productName: match.productName,
           variantName: match.variantName,
           sku: match.sku,
-          quantity: retIt.quantity,
+          quantity: qty,
           unitPrice: Number(match.unitPrice),
           totalRefund: itemRefund,
         };
       });
 
-      isPartialReturn = totalReturnQty < totalOrderQty;
-      refundAmount = calculatedRefund;
+      const totalRemainingQty = order.items.reduce(
+        (sum, it) => sum + (it.quantity - it.returnedQuantity),
+        0
+      );
+      isPartialReturn = totalReturnQty < totalOrderQty && totalReturnQty < totalRemainingQty;
+      refundAmount = isPartialReturn
+        ? Math.min(calculatedRefund, Number(order.totalAmount))
+        : Number(order.totalAmount);
     } else {
       // Entire order returned
       isPartialReturn = false;
@@ -723,8 +770,8 @@ export class OrderService {
     const updatedNote = order.customerNote ? `${order.customerNote} | ${returnStamp}` : returnStamp;
 
     return prisma.$transaction(async (tx) => {
-      const updated = await tx.order.update({
-        where: { id: order.id },
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: 'DELIVERED' },
         data: {
           status: 'RETURN_REQUESTED',
           customerNote: updatedNote,
@@ -736,6 +783,10 @@ export class OrderService {
         },
       });
 
+      if (claimed.count !== 1) {
+        throw new ConflictError('Return request already submitted or order status changed.');
+      }
+
       await tx.orderStatusHistory.create({
         data: {
           orderId: order.id,
@@ -746,7 +797,14 @@ export class OrderService {
         },
       });
 
-      return updated;
+      return tx.order.findUnique({
+        where: { id: order.id },
+        include: {
+          items: true,
+          statusHistory: { orderBy: { createdAt: 'desc' } },
+          deliveryZone: true,
+        },
+      });
     });
   }
 }

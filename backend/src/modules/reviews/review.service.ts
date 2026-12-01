@@ -50,8 +50,8 @@ export class ReviewService {
     });
   }
 
-  async getAdminReviews(page = 1, limit = 20) {
-    return reviewRepository.findAllForAdmin(page, limit);
+  async getAdminReviews(page = 1, limit = 20, status?: string, search?: string) {
+    return reviewRepository.findAllForAdmin(page, limit, status, search);
   }
 
   async toggleApproval(id: string, isApproved: boolean) {

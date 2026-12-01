@@ -94,9 +94,9 @@ export class OrderRepository {
     });
   }
 
-  async findByIdempotencyKey(key: string) {
-    return prisma.order.findUnique({
-      where: { idempotencyKey: key },
+  async findByIdempotencyKey(key: string, customerId: string) {
+    return prisma.order.findFirst({
+      where: { idempotencyKey: key, customerId },
       include: {
         items: true,
       },

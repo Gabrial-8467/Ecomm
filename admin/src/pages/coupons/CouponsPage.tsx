@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { Coupon } from '../../types/index.js';
+import { useAdminAuthStore } from '../../store/authStore.js';
 import { Pagination, paginateItems } from '../../components/common/Pagination.js';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
 import { ErrorBanner } from '../../components/common/ErrorBanner.js';
@@ -8,6 +9,8 @@ import { TicketPercent, Plus, Trash2, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const CouponsPage: React.FC = () => {
+  const { user } = useAdminAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -153,7 +156,7 @@ export const CouponsPage: React.FC = () => {
           </p>
         </div>
 
-        {!isFormOpen && (
+        {isAdmin && !isFormOpen && (
           <button
             type="button"
             onClick={openCreateForm}
@@ -356,24 +359,26 @@ export const CouponsPage: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEditForm(coupon)}
-                      className="p-1.5 text-slate-400 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200 shadow-2xs"
-                      title="Edit Coupon"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(coupon.id, coupon.code)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
-                      title="Delete Coupon"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {isAdmin && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditForm(coupon)}
+                        className="p-1.5 text-slate-400 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200 shadow-2xs"
+                        title="Edit Coupon"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(coupon.id, coupon.code)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
+                        title="Delete Coupon"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-dashed border-slate-200 flex items-center justify-between">

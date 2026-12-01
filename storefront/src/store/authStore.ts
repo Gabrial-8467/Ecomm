@@ -68,3 +68,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 }));
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('auth:session-expired', () => {
+    useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: false });
+  });
+}

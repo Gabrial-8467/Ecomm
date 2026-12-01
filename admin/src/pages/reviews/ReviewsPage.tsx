@@ -35,11 +35,20 @@ export const ReviewsPage: React.FC = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminReview | null>(null);
 
-  const loadReviews = async (page = 1, limit = pagination.limit) => {
+  const loadReviews = async (
+    page = 1,
+    limit = pagination.limit,
+    statusOverride = statusFilter,
+    searchOverride = search
+  ) => {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const res = await api.get('/reviews', { params: { page, limit } });
+      const params: Record<string, any> = { page, limit };
+      if (statusOverride !== 'all') params.status = statusOverride;
+      if (searchOverride.trim()) params.search = searchOverride.trim();
+
+      const res = await api.get('/reviews', { params });
       setReviews(res.data?.data || []);
       if (res.data?.pagination) {
         setPagination(res.data.pagination);
@@ -56,8 +65,11 @@ export const ReviewsPage: React.FC = () => {
   };
 
   useEffect(() => {
-    loadReviews(1);
-  }, []);
+    const timer = setTimeout(() => {
+      loadReviews(1, pagination.limit, statusFilter, search);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [statusFilter, search]);
 
   const handleToggleApproval = async (review: AdminReview) => {
     setBusyId(review.id);
@@ -96,19 +108,7 @@ export const ReviewsPage: React.FC = () => {
     }
   };
 
-  const filteredReviews = reviews.filter((review) => {
-    if (statusFilter === 'pending' && review.isApproved) return false;
-    if (statusFilter === 'approved' && !review.isApproved) return false;
-    if (!search.trim()) return true;
-
-    const q = search.trim().toLowerCase();
-    return (
-      review.product.name.toLowerCase().includes(q) ||
-      review.user.name.toLowerCase().includes(q) ||
-      (review.user.email || '').toLowerCase().includes(q) ||
-      (review.comment || '').toLowerCase().includes(q)
-    );
-  });
+  const filteredReviews = reviews;
 
   return (
     <div className="space-y-6">

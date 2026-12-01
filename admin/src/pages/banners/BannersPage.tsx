@@ -4,6 +4,7 @@ import { Pagination, paginateItems, getSerialNumber } from '../../components/com
 import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
 import { ErrorBanner } from '../../components/common/ErrorBanner.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey.js';
+import { useAdminAuthStore } from '../../store/authStore.js';
 import {
   Image as ImageIcon,
   Plus,
@@ -30,6 +31,8 @@ interface Banner {
 }
 
 export const BannersPage: React.FC = () => {
+  const { user } = useAdminAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
   const [banners, setBanners] = useState<Banner[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -320,14 +323,16 @@ export const BannersPage: React.FC = () => {
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteBanner(b.id, b.title)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
-                          title="Delete Banner"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBanner(b.id, b.title)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
+                            title="Delete Banner"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

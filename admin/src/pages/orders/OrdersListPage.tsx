@@ -39,10 +39,16 @@ export const OrdersListPage: React.FC = () => {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const effectiveSearch = searchOverride !== undefined ? searchOverride : search;
+      const effectiveSearch = (searchOverride !== undefined ? searchOverride : search).trim();
       const params: Record<string, any> = { page, limit };
       if (statusFilter) params.status = statusFilter;
-      if (effectiveSearch) params.orderNumber = effectiveSearch;
+      if (effectiveSearch) {
+        if (/^\+?\d[\d\s-]{4,}$/.test(effectiveSearch)) {
+          params.customerPhone = effectiveSearch.replace(/[\s-]/g, '');
+        } else {
+          params.orderNumber = effectiveSearch;
+        }
+      }
 
       const response = await api.get('/orders/all', { params });
       setOrders(response.data?.data || []);

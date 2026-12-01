@@ -56,6 +56,7 @@ api.interceptors.response.use(
           } catch (refreshErr) {
             localStorage.removeItem('accessToken');
             localStorage.removeItem('user');
+            window.dispatchEvent(new Event('auth:session-expired'));
             return null;
           } finally {
             refreshPromise = null;

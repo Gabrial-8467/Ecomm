@@ -5,6 +5,7 @@ import { Pagination, paginateItems, getSerialNumber } from '../../components/com
 import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
 import { ErrorBanner } from '../../components/common/ErrorBanner.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey.js';
+import { useAdminAuthStore } from '../../store/authStore.js';
 import {
   Layers,
   Award,
@@ -19,6 +20,8 @@ import {
 import { toast } from 'sonner';
 
 export const CategoriesBrandsPage: React.FC = () => {
+  const { user } = useAdminAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
   const [activeTab, setActiveTab] = useState<'categories' | 'brands'>('categories');
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
@@ -138,9 +141,9 @@ export const CategoriesBrandsPage: React.FC = () => {
     try {
       const payload: any = {
         name: catName.trim(),
-        description: catDesc.trim() || undefined,
-        image: catImage.trim() || undefined,
-        parentId: catParentId || undefined,
+        description: catDesc.trim() || null,
+        image: catImage.trim() || null,
+        parentId: catParentId || null,
         sortOrder: Number(catSortOrder),
       };
       if (catSlug.trim()) payload.slug = catSlug.trim();
@@ -430,14 +433,16 @@ export const CategoriesBrandsPage: React.FC = () => {
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCategory(c.id, c.name)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
-                              title="Delete Category"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCategory(c.id, c.name)}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
+                                title="Delete Category"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -547,14 +552,16 @@ export const CategoriesBrandsPage: React.FC = () => {
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteBrand(b.id, b.name)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
-                            title="Delete Brand"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBrand(b.id, b.name)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
+                              title="Delete Brand"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

@@ -34,25 +34,26 @@ export class ProductRepository {
       ];
     }
 
+    const variantSome: Prisma.ProductVariantWhereInput = { isActive: true };
+    let hasVariantFilter = false;
+
     if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
-      where.variants = {
-        some: {
-          isActive: true,
-          ...(filters.minPrice !== undefined && { price: { gte: filters.minPrice } }),
-          ...(filters.maxPrice !== undefined && { price: { lte: filters.maxPrice } }),
-        },
+      hasVariantFilter = true;
+      variantSome.price = {
+        ...(filters.minPrice !== undefined && { gte: filters.minPrice }),
+        ...(filters.maxPrice !== undefined && { lte: filters.maxPrice }),
       };
     }
 
     if (filters.inStock) {
-      where.variants = {
-        some: {
-          isActive: true,
-          inventory: {
-            availableQuantity: { gt: 0 },
-          },
-        },
+      hasVariantFilter = true;
+      variantSome.inventory = {
+        availableQuantity: { gt: 0 },
       };
+    }
+
+    if (hasVariantFilter) {
+      where.variants = { some: variantSome };
     }
 
     let orderBy: Prisma.ProductOrderByWithRelationInput = { createdAt: 'desc' };
@@ -60,11 +61,12 @@ export class ProductRepository {
       orderBy = { isBestSeller: 'desc' };
     }
 
-    const [products, total] = await Promise.all([
+    const isPriceSort = filters.sort === 'price_asc' || filters.sort === 'price_desc';
+
+    const [allOrPagedProducts, total] = await Promise.all([
       prisma.product.findMany({
         where,
-        skip,
-        take: limit,
+        ...(isPriceSort ? {} : { skip, take: limit }),
         orderBy,
         include: {
           category: { select: { id: true, name: true, slug: true } },
@@ -83,19 +85,19 @@ export class ProductRepository {
       prisma.product.count({ where }),
     ]);
 
-    // Apply price sorting if requested across variants
+    let products = allOrPagedProducts;
     if (filters.sort === 'price_asc') {
-      products.sort((a, b) => {
+      products = [...allOrPagedProducts].sort((a, b) => {
         const minA = a.variants[0] ? Number(a.variants[0].price) : 0;
         const minB = b.variants[0] ? Number(b.variants[0].price) : 0;
         return minA - minB;
-      });
+      }).slice(skip, skip + limit);
     } else if (filters.sort === 'price_desc') {
-      products.sort((a, b) => {
+      products = [...allOrPagedProducts].sort((a, b) => {
         const maxA = a.variants[a.variants.length - 1] ? Number(a.variants[a.variants.length - 1].price) : 0;
         const maxB = b.variants[b.variants.length - 1] ? Number(b.variants[b.variants.length - 1].price) : 0;
         return maxB - maxA;
-      });
+      }).slice(skip, skip + limit);
     }
 
     return {
@@ -255,8 +257,8 @@ export class ProductRepository {
       if (data.variants && data.variants.length > 0) {
         for (const v of data.variants) {
           if (v.id) {
-            await tx.productVariant.update({
-              where: { id: v.id },
+            const updatedVariant = await tx.productVariant.updateMany({
+              where: { id: v.id, productId: id },
               data: {
                 name: v.name,
                 sku: v.sku,
@@ -265,7 +267,7 @@ export class ProductRepository {
                 weight: v.weight,
               },
             });
-            if (v.lowStockThreshold !== undefined) {
+            if (updatedVariant.count === 1 && v.lowStockThreshold !== undefined) {
               await tx.inventory.updateMany({
                 where: { variantId: v.id },
                 data: { lowStockThreshold: v.lowStockThreshold },

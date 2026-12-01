@@ -79,13 +79,29 @@ export const InventoryPage: React.FC = () => {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const [invRes, movRes, waitlistRes] = await Promise.all([
-        api.get('/inventory', { params: { limit: 100 } }),
+      const firstInvRes = await api.get('/inventory', { params: { page: 1, limit: 100 } });
+      const firstItems = firstInvRes.data?.data || [];
+      const totalPages = firstInvRes.data?.pagination?.totalPages || 1;
+
+      const remainingRequests =
+        totalPages > 1
+          ? Array.from({ length: totalPages - 1 }, (_, i) =>
+              api.get('/inventory', { params: { page: i + 2, limit: 100 } })
+            )
+          : [];
+
+      const [movRes, waitlistRes, ...remainingInvRes] = await Promise.all([
         api.get('/inventory/movements'),
         api.get('/back-in-stock/waitlist').catch(() => ({ data: { data: [] } })),
+        ...remainingRequests,
       ]);
 
-      setItems(invRes.data?.data || []);
+      const allItems = [
+        ...firstItems,
+        ...remainingInvRes.flatMap((res) => res.data?.data || []),
+      ];
+
+      setItems(allItems);
       setMovements(movRes.data?.data || []);
       setWaitlist(waitlistRes.data?.data || []);
     } catch (err: any) {
@@ -184,14 +200,29 @@ export const InventoryPage: React.FC = () => {
     e.preventDefault();
     if (!selectedVariant) return;
 
-    // For DAMAGE, delta is negative
-    const finalDelta = adjustType === 'DAMAGE' ? -Math.abs(quantityDelta) : quantityDelta;
+    // For DAMAGE, delta is always negative; for ADJUSTMENT, allow signed +/-; others positive
+    const finalDelta =
+      adjustType === 'DAMAGE'
+        ? -Math.abs(quantityDelta)
+        : adjustType === 'ADJUSTMENT'
+          ? quantityDelta
+          : Math.abs(quantityDelta);
+
+    if (finalDelta !== 0 && !adjustReason.trim()) {
+      toast.error('Please provide an audit reason for the stock movement');
+      return;
+    }
+
+    if (finalDelta === 0 && thresholdValue === selectedVariant.lowStockThreshold) {
+      toast.info('No stock or threshold changes to save');
+      return;
+    }
 
     setIsAdjusting(true);
     try {
       let notifiedCount = 0;
-      // 1. If quantity adjustment reason provided, adjust physical stock
-      if (adjustReason.trim() && quantityDelta !== 0) {
+      // 1. Adjust physical stock if quantityDelta is non-zero
+      if (finalDelta !== 0) {
         const res = await api.put(`/inventory/${selectedVariant.variantId}`, {
           type: adjustType,
           quantityDelta: finalDelta,
@@ -706,7 +737,7 @@ export const InventoryPage: React.FC = () => {
             />
           </div>
         </div>
-      ) : (
+      ) : activeTab === 'history' ? (
         /* 5. Movement History Audit Trail Tab */
         <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs space-y-4">
           <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
@@ -804,7 +835,7 @@ export const InventoryPage: React.FC = () => {
             itemLabel="movements"
           />
         </div>
-      )}
+      ) : null}
 
       {/* 5. Customer Restock Waitlist Tab */}
       {activeTab === 'waitlist' && (
@@ -1130,17 +1161,20 @@ export const InventoryPage: React.FC = () => {
                 <div className="flex items-center gap-3">
                   <input
                     type="number"
-                    min={0}
+                    min={adjustType === 'ADJUSTMENT' ? undefined : 0}
                     value={quantityDelta}
-                    onChange={(e) => setQuantityDelta(Math.abs(Number(e.target.value)))}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setQuantityDelta(adjustType === 'ADJUSTMENT' ? val : Math.abs(val));
+                    }}
                     className="flex-1 text-sm font-bold px-3.5 py-2.5 bg-slate-50 border border-slate-300 text-slate-900 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white"
                   />
                   <div className="text-right text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
                     <span className="text-slate-400 block text-[10px]">Projected Available</span>
                     <span className="font-extrabold text-slate-900 text-sm">
                       {adjustType === 'DAMAGE'
-                        ? Math.max(0, selectedVariant.availableQuantity - quantityDelta)
-                        : selectedVariant.availableQuantity + quantityDelta}{' '}
+                        ? Math.max(0, selectedVariant.availableQuantity - Math.abs(quantityDelta))
+                        : Math.max(0, selectedVariant.availableQuantity + quantityDelta)}{' '}
                       units
                     </span>
                   </div>

@@ -13,3 +13,7 @@ export const inventoryQuerySchema = z.object({
   lowStockOnly: z.coerce.boolean().optional(),
   search: z.string().optional(),
 });
+
+export const updateThresholdSchema = z.object({
+  lowStockThreshold: z.coerce.number().int().min(0, 'Threshold cannot be negative').max(100000),
+});

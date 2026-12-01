@@ -38,6 +38,8 @@ export class CouponService {
       discount = Number(coupon.discountValue);
     }
 
+    discount = Math.min(discount, subtotal);
+
     return {
       code: coupon.code,
       discountType: coupon.discountType,
@@ -110,8 +112,16 @@ export class CouponService {
   }
 
   async deleteCoupon(id: string) {
-    const coupon = await prisma.coupon.findUnique({ where: { id } });
+    const coupon = await prisma.coupon.findUnique({
+      where: { id },
+      include: { _count: { select: { redemptions: true } } },
+    });
     if (!coupon) throw new NotFoundError('Coupon not found');
+    if (coupon._count.redemptions > 0) {
+      throw new ConflictError(
+        'Cannot delete a coupon that has already been redeemed; deactivate it instead.'
+      );
+    }
     return prisma.coupon.delete({ where: { id } });
   }
 }

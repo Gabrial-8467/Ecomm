@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../components/common/ConfirmDialog.js';
 import { ErrorBanner } from '../../components/common/ErrorBanner.js';
 import { SearchInput } from '../../components/common/SearchInput.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey.js';
+import { useAdminAuthStore } from '../../store/authStore.js';
 import {
   Plus,
   Trash2,
@@ -47,6 +48,8 @@ interface BulkImportError {
 }
 
 export const ProductsListPage: React.FC = () => {
+  const { user } = useAdminAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -485,14 +488,16 @@ export const ProductsListPage: React.FC = () => {
                             <Eye className="w-3.5 h-3.5" />
                             <span>Edit</span>
                           </Link>
-                          <button
-                            type="button"
-                            onClick={() => handleDeactivate(product.id, product.name)}
-                            className="p-1.5 text-zinc-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Deactivate product"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeactivate(product.id, product.name)}
+                              className="p-1.5 text-zinc-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Deactivate product"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

@@ -97,7 +97,13 @@ function cellValueToString(value: ExcelJS.CellValue): string {
       return value.hyperlink.trim();
     }
     if ('result' in value && value.result !== undefined && value.result !== null) {
+      if (typeof value.result === 'object' && 'error' in value.result) {
+        return String((value.result as { error: unknown }).error).trim();
+      }
       return String(value.result).trim();
+    }
+    if ('error' in value && value.error !== undefined) {
+      return String(value.error).trim();
     }
   }
 

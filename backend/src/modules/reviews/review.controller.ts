@@ -32,8 +32,10 @@ export class ReviewController {
     try {
       const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
       const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 20;
+      const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
 
-      const result = await reviewService.getAdminReviews(page, limit);
+      const result = await reviewService.getAdminReviews(page, limit, status, search);
       sendSuccess(res, result.reviews, 'Reviews retrieved', 200, {
         total: result.total,
         page: result.page,

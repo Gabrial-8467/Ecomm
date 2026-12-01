@@ -22,6 +22,42 @@ export class InventoryRepository {
       };
     }
 
+    if (filters.lowStockOnly) {
+      const allItems = await prisma.inventory.findMany({
+        where,
+        include: {
+          variant: {
+            include: {
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                  images: { where: { isPrimary: true }, take: 1 },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+      });
+
+      const lowStockItems = allItems.filter(
+        (item) => item.availableQuantity <= item.lowStockThreshold
+      );
+      const total = lowStockItems.length;
+
+      return {
+        items: lowStockItems.slice(skip, skip + limit),
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
+    }
+
     const [items, total] = await Promise.all([
       prisma.inventory.findMany({
         where,
@@ -46,13 +82,8 @@ export class InventoryRepository {
       prisma.inventory.count({ where }),
     ]);
 
-    // Filter low stock if specified
-    const filteredItems = filters.lowStockOnly
-      ? items.filter((item) => item.availableQuantity <= item.lowStockThreshold)
-      : items;
-
     return {
-      items: filteredItems,
+      items,
       pagination: {
         total,
         page,
@@ -88,19 +119,36 @@ export class InventoryRepository {
       }
 
       const previousAvailable = inventory.availableQuantity;
-      const newAvailable = inventory.availableQuantity + input.quantityDelta;
-      if (newAvailable < 0) {
-        throw new BadRequestError(
-          `Insufficient stock. Current available: ${inventory.availableQuantity}, requested deduction: ${Math.abs(input.quantityDelta)}`
-        );
+
+      if (input.quantityDelta < 0) {
+        const deduct = Math.abs(input.quantityDelta);
+        const atomicDeduct = await tx.inventory.updateMany({
+          where: {
+            variantId: input.variantId,
+            availableQuantity: { gte: deduct },
+          },
+          data: {
+            availableQuantity: { decrement: deduct },
+          },
+        });
+        if (atomicDeduct.count !== 1) {
+          throw new BadRequestError(
+            `Insufficient stock. Current available: ${inventory.availableQuantity}, requested deduction: ${deduct}`
+          );
+        }
+      } else if (input.quantityDelta > 0) {
+        await tx.inventory.update({
+          where: { variantId: input.variantId },
+          data: {
+            availableQuantity: { increment: input.quantityDelta },
+          },
+        });
       }
 
-      const updated = await tx.inventory.update({
+      const updated = await tx.inventory.findUniqueOrThrow({
         where: { variantId: input.variantId },
-        data: {
-          availableQuantity: newAvailable,
-        },
       });
+      const newAvailable = updated.availableQuantity;
 
       await tx.inventoryMovement.create({
         data: {

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { ProductRepository } from './product.repository.js';
 import { CreateProductInput, UpdateProductInput, ProductQueryFilter } from './product.types.js';
 import { NotFoundError, ConflictError } from '../../utils/errors.js';
@@ -19,12 +20,14 @@ function parseBulkRowFields(row: any) {
 
   const rawStock = row.stock !== undefined && row.stock !== null ? String(row.stock).replace(/,/g, '').trim() : '';
   const hasStock = rawStock !== '' && !isNaN(Number(rawStock));
-  const stock = hasStock ? Math.max(0, Math.round(Number(rawStock))) : null;
+  const parsedStockNum = hasStock ? Math.round(Number(rawStock)) : null;
+  const stock = parsedStockNum !== null && parsedStockNum >= 0 ? parsedStockNum : null;
 
   let error: string | null = null;
   if (!name) error = 'Product name is required';
   else if (!sku) error = 'Product SKU is required';
   else if (isNaN(price) || price <= 0) error = 'Valid positive price is required';
+  else if (parsedStockNum !== null && parsedStockNum < 0) error = 'Stock quantity cannot be negative';
 
   return { name, sku, price, compareAtPrice, hasStock, stock, error };
 }
@@ -169,6 +172,10 @@ export class ProductService {
         });
 
         if (existingVariant) {
+          if (existingVariant.product.deletedAt) {
+            throw new Error(`Product associated with SKU '${sku}' is archived/deleted`);
+          }
+
           // Update existing variant
           const updateData: any = {
             price,
@@ -221,14 +228,15 @@ export class ProductService {
           // Create new product & variant
           const catRaw = String(row.categorySlug || row.categoryName || 'living-room').trim();
           const catLookup = catRaw.toLowerCase();
+          const catSlug = this.slugify(catRaw || 'living-room') || 'living-room';
           let category = categories.find(
-            (c) => c.slug === catLookup || c.name.toLowerCase() === catLookup
+            (c) => c.slug === catLookup || c.slug === catSlug || c.name.toLowerCase() === catLookup
           );
           if (!category) {
             category = await prisma.category.create({
               data: {
                 name: String(row.categoryName || row.categorySlug || 'Living Room').trim(),
-                slug: this.slugify(catRaw || 'living-room'),
+                slug: catSlug,
               },
             });
             categories.push(category);
@@ -238,14 +246,15 @@ export class ProductService {
           if (row.brandSlug || row.brandName) {
             const brandRaw = String(row.brandSlug || row.brandName || '').trim();
             const brandLookup = brandRaw.toLowerCase();
+            const brandSlug = this.slugify(brandRaw) || `brand-${crypto.randomUUID().slice(0, 6)}`;
             let brand = brands.find(
-              (b) => b.slug === brandLookup || b.name.toLowerCase() === brandLookup
+              (b) => b.slug === brandLookup || b.slug === brandSlug || b.name.toLowerCase() === brandLookup
             );
             if (!brand) {
               brand = await prisma.brand.create({
                 data: {
                   name: String(row.brandName || row.brandSlug).trim(),
-                  slug: this.slugify(brandRaw),
+                  slug: brandSlug,
                 },
               });
               brands.push(brand);
@@ -253,10 +262,10 @@ export class ProductService {
             brandId = brand.id;
           }
 
-          let slug = this.slugify(name);
+          let slug = this.slugify(name) || 'product';
           const slugExists = await prisma.product.findUnique({ where: { slug } });
           if (slugExists) {
-            slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+            slug = `${slug}-${crypto.randomUUID().slice(0, 6)}`;
           }
 
           const initialStock = hasStock && stock !== null ? stock : 5;

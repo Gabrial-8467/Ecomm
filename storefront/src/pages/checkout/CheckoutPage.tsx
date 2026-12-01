@@ -50,6 +50,8 @@ export const CheckoutPage: React.FC = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadingAddresses, setLoadingAddresses] = useState(true);
+  const [hasLoadedCart, setHasLoadedCart] = useState(false);
+  const orderPlacedRef = React.useRef(false);
 
   const isCartEmpty = !cart || !cart.items || cart.items.length === 0;
 
@@ -58,16 +60,16 @@ export const CheckoutPage: React.FC = () => {
       navigate('/login?redirect=/checkout');
       return;
     }
-    fetchCart();
+    fetchCart().finally(() => setHasLoadedCart(true));
     loadAddresses();
   }, [isAuthenticated]);
 
   useEffect(() => {
-    if (!cartLoading && isCartEmpty) {
+    if (hasLoadedCart && !cartLoading && isCartEmpty && !orderPlacedRef.current) {
       toast.error('Your cart is empty. Please add items to checkout.');
       navigate('/cart', { replace: true });
     }
-  }, [cartLoading, isCartEmpty]);
+  }, [hasLoadedCart, cartLoading, isCartEmpty]);
 
   async function loadAddresses() {
     setLoadingAddresses(true);
@@ -251,6 +253,8 @@ export const CheckoutPage: React.FC = () => {
       );
 
       const order = response.data?.data;
+      orderPlacedRef.current = true;
+      await fetchCart();
       toast.success('Order placed successfully!');
       navigate(`/orders/${order.orderNumber}`);
     } catch (err: any) {
@@ -265,8 +269,9 @@ export const CheckoutPage: React.FC = () => {
   const deliveryFee = (isCartEmpty || fulfillmentType === 'STORE_PICKUP')
     ? 0
     : (deliveryInfo?.serviceable ? deliveryInfo.zone?.deliveryCharge || 0 : 0);
-  const tax = isCartEmpty ? 0 : Math.round((subtotal - discount) * 0.18);
-  const total = isCartEmpty ? 0 : Math.max(0, subtotal - discount + deliveryFee + tax);
+  const taxableSubtotal = Math.max(0, subtotal - discount);
+  const tax = isCartEmpty ? 0 : Math.round(taxableSubtotal * 0.18);
+  const total = isCartEmpty ? 0 : Math.max(0, taxableSubtotal + deliveryFee + tax);
 
   if (isCartEmpty) {
     return (

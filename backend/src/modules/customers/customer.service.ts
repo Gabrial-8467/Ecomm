@@ -47,9 +47,17 @@ export class CustomerService {
   }
 
   async getCustomerById(id: string) {
-    const customer = await prisma.user.findUnique({
-      where: { id },
-      include: {
+    const customer = await prisma.user.findFirst({
+      where: { id, role: 'CUSTOMER' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
         addresses: true,
         orders: {
           take: 10,

@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { ZodError } from 'zod';
 import { AppError } from '../utils/errors.js';
 import { sendError } from '../utils/response.js';
 import { env } from '../config/env.js';
@@ -15,11 +16,31 @@ export function errorHandler(
     return;
   }
 
+  if (err instanceof ZodError) {
+    const details = err.errors.map((e) => ({
+      field: e.path.join('.'),
+      message: e.message,
+    }));
+    sendError(res, 422, 'VALIDATION_ERROR', details[0]?.message || 'Validation failed', details);
+    return;
+  }
+
   // Prisma unique constraint violation
   if ('code' in err && (err as { code?: string }).code === 'P2002') {
     const meta = (err as { meta?: { target?: string[] } }).meta;
     const fields = meta?.target ? meta.target.join(', ') : 'field';
     sendError(res, 409, 'DUPLICATE_RESOURCE', `A record with this ${fields} already exists.`);
+    return;
+  }
+
+  // Prisma foreign key constraint violation
+  if ('code' in err && (err as { code?: string }).code === 'P2003') {
+    sendError(
+      res,
+      409,
+      'RESOURCE_IN_USE',
+      'This resource is referenced by existing records and cannot be deleted.'
+    );
     return;
   }
 
