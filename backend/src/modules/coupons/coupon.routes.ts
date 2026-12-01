@@ -9,6 +9,7 @@ export const adminCouponRoutes = Router();
 
 adminCouponRoutes.get('/', requireAuth, requireRole('ADMIN', 'STAFF'), controller.getAll);
 adminCouponRoutes.post('/', requireAuth, requireRole('ADMIN'), controller.create);
+adminCouponRoutes.put('/:id', requireAuth, requireRole('ADMIN'), controller.update);
 adminCouponRoutes.delete('/:id', requireAuth, requireRole('ADMIN'), controller.delete);
 
 export const storefrontCouponRoutes = Router();

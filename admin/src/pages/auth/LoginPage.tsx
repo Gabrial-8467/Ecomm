@@ -2,15 +2,15 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api/client.js';
 import { useAdminAuthStore } from '../../store/authStore.js';
-import { Store, Shield, Eye, EyeOff } from 'lucide-react';
+import { Store, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { setUser } = useAdminAuthStore();
 
-  const [identifier, setIdentifier] = useState('admin@store.com');
-  const [password, setPassword] = useState('Admin@12345');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -97,42 +97,6 @@ export const LoginPage: React.FC = () => {
             {isLoading ? 'Verifying Credentials...' : 'Authenticate & Enter Dashboard'}
           </button>
         </form>
-
-        <div className="p-4 bg-amber-50/70 rounded-2xl border border-amber-200/70 text-xs text-slate-600 space-y-2.5">
-          <div className="flex items-center justify-between text-amber-900 font-semibold">
-            <span className="flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-amber-700" />
-              Demo Staff Credentials
-            </span>
-            <span className="text-[10px] text-amber-700 font-normal">Click to autofill</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                setIdentifier('admin@store.com');
-                setPassword('Admin@12345');
-              }}
-              className="p-2.5 bg-white hover:bg-amber-100/50 border border-amber-200/80 rounded-xl text-left transition-colors shadow-2xs"
-            >
-              <div className="font-bold text-slate-900">Store Admin</div>
-              <div className="text-[11px] text-slate-500 truncate">admin@store.com</div>
-              <div className="text-[10px] text-amber-700 font-semibold mt-0.5">Admin@12345</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIdentifier('staff@furniturestore.local');
-                setPassword('Staff@12345');
-              }}
-              className="p-2.5 bg-white hover:bg-amber-100/50 border border-amber-200/80 rounded-xl text-left transition-colors shadow-2xs"
-            >
-              <div className="font-bold text-slate-900">Staff Lead</div>
-              <div className="text-[11px] text-slate-500 truncate">staff@furniturestore.local</div>
-              <div className="text-[10px] text-amber-700 font-semibold mt-0.5">Staff@12345</div>
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

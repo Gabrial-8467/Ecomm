@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api/client.js';
 import { Coupon } from '../../types/index.js';
-import { TicketPercent, Plus, Trash2 } from 'lucide-react';
+import { TicketPercent, Plus, Trash2, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const CouponsPage: React.FC = () => {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isAdding, setIsAdding] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form State
   const [code, setCode] = useState('');
@@ -16,7 +17,8 @@ export const CouponsPage: React.FC = () => {
   const [discountValue, setDiscountValue] = useState(10);
   const [minimumOrder, setMinimumOrder] = useState(1000);
   const [maximumDiscount, setMaximumDiscount] = useState<number | undefined>(1500);
-  const [usageLimit, setUsageLimit] = useState(100);
+  const [usageLimit, setUsageLimit] = useState<number | undefined>(100);
+  const [isActive, setIsActive] = useState(true);
 
   useEffect(() => {
     fetchCoupons();
@@ -34,27 +36,79 @@ export const CouponsPage: React.FC = () => {
     }
   }
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const resetForm = () => {
+    setIsFormOpen(false);
+    setEditingId(null);
+    setCode('');
+    setDescription('');
+    setDiscountType('PERCENTAGE');
+    setDiscountValue(10);
+    setMinimumOrder(1000);
+    setMaximumDiscount(1500);
+    setUsageLimit(100);
+    setIsActive(true);
+  };
+
+  const openCreateForm = () => {
+    setEditingId(null);
+    setCode('');
+    setDescription('');
+    setDiscountType('PERCENTAGE');
+    setDiscountValue(10);
+    setMinimumOrder(1000);
+    setMaximumDiscount(1500);
+    setUsageLimit(100);
+    setIsActive(true);
+    setIsFormOpen(true);
+  };
+
+  const openEditForm = (coupon: Coupon) => {
+    setEditingId(coupon.id);
+    setCode(coupon.code);
+    setDescription(coupon.description || '');
+    setDiscountType(coupon.discountType);
+    setDiscountValue(Number(coupon.discountValue));
+    setMinimumOrder(Number(coupon.minimumOrder));
+    setMaximumDiscount(coupon.maximumDiscount != null ? Number(coupon.maximumDiscount) : undefined);
+    setUsageLimit(coupon.usageLimit != null ? Number(coupon.usageLimit) : undefined);
+    setIsActive(coupon.isActive);
+    setIsFormOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await api.post('/coupons', {
-        code: code.trim().toUpperCase(),
-        description: description.trim(),
-        discountType,
-        discountValue: Number(discountValue),
-        minimumOrder: Number(minimumOrder),
-        maximumDiscount: maximumDiscount ? Number(maximumDiscount) : undefined,
-        usageLimit: Number(usageLimit),
-        isActive: true,
-      });
+      if (editingId) {
+        await api.put(`/coupons/${editingId}`, {
+          code: code.trim().toUpperCase(),
+          description: description.trim() || null,
+          discountType,
+          discountValue: Number(discountValue),
+          minimumOrder: Number(minimumOrder),
+          maximumDiscount: maximumDiscount !== undefined ? Number(maximumDiscount) : null,
+          usageLimit: usageLimit !== undefined ? Number(usageLimit) : null,
+          isActive,
+        });
+        toast.success('Coupon updated successfully');
+      } else {
+        await api.post('/coupons', {
+          code: code.trim().toUpperCase(),
+          description: description.trim(),
+          discountType,
+          discountValue: Number(discountValue),
+          minimumOrder: Number(minimumOrder),
+          maximumDiscount: maximumDiscount ? Number(maximumDiscount) : undefined,
+          usageLimit: usageLimit ? Number(usageLimit) : undefined,
+          isActive,
+        });
+        toast.success('Coupon created successfully');
+      }
 
-      toast.success('Coupon created successfully');
-      setIsAdding(false);
-      setCode('');
-      setDescription('');
+      resetForm();
       fetchCoupons();
     } catch (err: any) {
-      toast.error(err.response?.data?.error?.message || 'Failed to create coupon');
+      toast.error(err.response?.data?.error?.message || `Failed to ${editingId ? 'update' : 'create'} coupon`);
     }
   };
 
@@ -79,9 +133,9 @@ export const CouponsPage: React.FC = () => {
           </p>
         </div>
 
-        {!isAdding && (
+        {!isFormOpen && (
           <button
-            onClick={() => setIsAdding(true)}
+            onClick={openCreateForm}
             className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 w-fit"
           >
             <Plus className="w-4 h-4" />
@@ -90,11 +144,22 @@ export const CouponsPage: React.FC = () => {
         )}
       </div>
 
-      {isAdding && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
-          <h2 className="text-base font-bold text-slate-900 pb-3 border-b border-slate-100">
-            New Promo Code
-          </h2>
+      {isFormOpen && (
+        <form onSubmit={handleSubmit} className="bg-white border border-slate-200/90 rounded-2xl p-6 space-y-4 shadow-xs">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h2 className="text-base font-bold text-slate-900">
+              {editingId ? `Edit Promo Code (${code})` : 'New Promo Code'}
+            </h2>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              />
+              <span>Active</span>
+            </label>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
@@ -183,8 +248,9 @@ export const CouponsPage: React.FC = () => {
               <input
                 type="number"
                 min={1}
-                value={usageLimit}
-                onChange={(e) => setUsageLimit(Number(e.target.value))}
+                placeholder="Unlimited"
+                value={usageLimit ?? ''}
+                onChange={(e) => setUsageLimit(e.target.value ? Number(e.target.value) : undefined)}
                 className="w-full text-xs px-3.5 py-2.5 bg-slate-50 border border-slate-300 text-slate-900 rounded-xl focus:outline-none focus:border-amber-600 focus:bg-white"
               />
             </div>
@@ -193,7 +259,7 @@ export const CouponsPage: React.FC = () => {
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setIsAdding(false)}
+              onClick={resetForm}
               className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
             >
               Cancel
@@ -202,7 +268,7 @@ export const CouponsPage: React.FC = () => {
               type="submit"
               className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors shadow-xs"
             >
-              Save Coupon
+              {editingId ? 'Update Coupon' : 'Save Coupon'}
             </button>
           </div>
         </form>
@@ -239,21 +305,43 @@ export const CouponsPage: React.FC = () => {
                       <TicketPercent className="w-5 h-5 text-amber-700" />
                     </div>
                     <div>
-                      <span className="font-mono font-bold text-slate-900 text-base tracking-wide group-hover:text-amber-800 transition-colors">
-                        {coupon.code}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-slate-900 text-base tracking-wide group-hover:text-amber-800 transition-colors">
+                          {coupon.code}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            coupon.isActive
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-slate-100 text-slate-500 border border-slate-200'
+                          }`}
+                        >
+                          {coupon.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </div>
                       <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
                         {coupon.description || 'Promotional coupon code'}
                       </p>
                     </div>
                   </div>
-                  <button
-                    onClick={() => handleDelete(coupon.id, coupon.code)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
-                    title="Delete Coupon"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(coupon)}
+                      className="p-1.5 text-slate-400 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors border border-transparent hover:border-amber-200 shadow-2xs"
+                      title="Edit Coupon"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(coupon.id, coupon.code)}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 shadow-2xs"
+                      title="Delete Coupon"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-dashed border-slate-200 flex items-center justify-between">

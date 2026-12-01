@@ -1,5 +1,5 @@
 import { prisma } from '../../config/database.js';
-import { BadRequestError, NotFoundError } from '../../utils/errors.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../../utils/errors.js';
 
 export class CouponService {
   async getAllCoupons() {
@@ -62,6 +62,50 @@ export class CouponService {
         ...data,
         code: data.code.toUpperCase(),
       },
+    });
+  }
+
+  async updateCoupon(
+    id: string,
+    data: {
+      code?: string;
+      description?: string | null;
+      discountType?: 'PERCENTAGE' | 'FIXED';
+      discountValue?: number;
+      minimumOrder?: number;
+      maximumDiscount?: number | null;
+      usageLimit?: number | null;
+      isActive?: boolean;
+      startsAt?: Date | null;
+      expiresAt?: Date | null;
+    }
+  ) {
+    const existing = await prisma.coupon.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundError('Coupon not found');
+
+    const normalizedCode = data.code !== undefined ? data.code.trim().toUpperCase() : undefined;
+    if (normalizedCode && normalizedCode !== existing.code) {
+      const duplicate = await prisma.coupon.findUnique({ where: { code: normalizedCode } });
+      if (duplicate) {
+        throw new ConflictError('A coupon with this code already exists');
+      }
+    }
+
+    return prisma.coupon.update({
+      where: { id },
+      data: {
+        ...(normalizedCode !== undefined && { code: normalizedCode }),
+        ...(data.description !== undefined && { description: data.description }),
+        ...(data.discountType !== undefined && { discountType: data.discountType }),
+        ...(data.discountValue !== undefined && { discountValue: data.discountValue }),
+        ...(data.minimumOrder !== undefined && { minimumOrder: data.minimumOrder }),
+        ...(data.maximumDiscount !== undefined && { maximumDiscount: data.maximumDiscount }),
+        ...(data.usageLimit !== undefined && { usageLimit: data.usageLimit }),
+        ...(data.isActive !== undefined && { isActive: data.isActive }),
+        ...(data.startsAt !== undefined && { startsAt: data.startsAt }),
+        ...(data.expiresAt !== undefined && { expiresAt: data.expiresAt }),
+      },
+      include: { _count: { select: { redemptions: true } } },
     });
   }
 

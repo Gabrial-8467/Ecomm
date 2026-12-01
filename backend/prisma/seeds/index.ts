@@ -16,7 +16,7 @@ export async function runAllSeeds(existingPrisma?: PrismaClient) {
   console.log('====================================================');
 
   try {
-    // 1. Seed Users (Admin, Staff, Customer) & Addresses
+    // 1. Seed Admin Users
     await seedUsers(prisma);
 
     // 2. Seed Delivery Zones (Local Tri-City & NCR Zones)

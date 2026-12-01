@@ -113,11 +113,8 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="min-h-[75vh] flex items-center justify-center px-4 py-16">
-      <div className="bg-white rounded-3xl border border-neutral-200/80 p-8 sm:p-10 max-w-md w-full shadow-xs space-y-6">
+      <div className="bg-white rounded-3xl border border-neutral-200/80 p-8 sm:p-10 max-w-md w-full shadow-2xl shadow-neutral-900/20 space-y-6">
         <div className="text-center space-y-1.5">
-          <span className="text-[10px] tracking-widest uppercase font-semibold text-neutral-400">
-            Client Authentication
-          </span>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-neutral-900">Sign In</h1>
           <p className="text-neutral-500 text-xs">
             Access your orders, addresses, and saved collections
@@ -135,7 +132,7 @@ export const LoginPage: React.FC = () => {
               placeholder="+919876543212 or customer@example.com"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full text-xs px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-all text-neutral-900"
+              className="w-full text-xs px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-xl shadow-sm shadow-neutral-900/10 focus:outline-none focus:ring-1 focus:ring-neutral-900 focus:bg-white focus:shadow-md focus:shadow-neutral-900/15 transition-all text-neutral-900"
             />
           </div>
 
@@ -159,7 +156,7 @@ export const LoginPage: React.FC = () => {
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full text-xs px-4 py-3 pr-10 bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-all text-neutral-900"
+                className="w-full text-xs px-4 py-3 pr-10 bg-neutral-50 border border-neutral-200 rounded-xl shadow-sm shadow-neutral-900/10 focus:outline-none focus:ring-1 focus:ring-neutral-900 focus:bg-white focus:shadow-md focus:shadow-neutral-900/15 transition-all text-neutral-900"
               />
               <button
                 type="button"
@@ -175,7 +172,7 @@ export const LoginPage: React.FC = () => {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 bg-neutral-900 hover:bg-neutral-800 text-white font-medium rounded-full text-xs uppercase tracking-wider transition-all shadow-sm disabled:bg-neutral-200 disabled:text-neutral-400"
+            className="w-full py-3.5 bg-neutral-900 hover:bg-neutral-800 text-white font-medium rounded-full text-xs uppercase tracking-wider transition-all shadow-lg shadow-neutral-900/25 hover:shadow-xl hover:shadow-neutral-900/30 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none"
           >
             {isLoading ? 'Signing In...' : 'Sign In'}
           </button>

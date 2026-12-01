@@ -16,7 +16,6 @@ import { CustomersPage } from '../pages/customers/CustomersPage.js';
 import { CategoriesBrandsPage } from '../pages/categories/CategoriesBrandsPage.js';
 import { BannersPage } from '../pages/banners/BannersPage.js';
 import { ReviewsPage } from '../pages/reviews/ReviewsPage.js';
-import { StaffPage } from '../pages/staff/StaffPage.js';
 import { AuditLogsPage } from '../pages/audit/AuditLogsPage.js';
 
 export const AppRoutes: React.FC = () => {
@@ -40,7 +39,6 @@ export const AppRoutes: React.FC = () => {
         <Route path="/coupons" element={<CouponsPage />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/reviews" element={<ReviewsPage />} />
-        <Route path="/staff" element={<StaffPage />} />
         <Route path="/audit-logs" element={<AuditLogsPage />} />
       </Route>
 

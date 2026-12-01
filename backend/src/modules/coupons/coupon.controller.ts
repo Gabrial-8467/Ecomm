@@ -34,6 +34,16 @@ export class CouponController {
     }
   }
 
+  async update(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const id = paramToString(req.params.id);
+      const coupon = await couponService.updateCoupon(id, req.body);
+      sendSuccess(res, coupon, 'Coupon updated successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async delete(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const id = paramToString(req.params.id);
