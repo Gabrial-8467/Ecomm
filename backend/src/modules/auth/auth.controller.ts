@@ -6,18 +6,20 @@ import { ForbiddenError } from '../../utils/errors.js';
 
 const authService = new AuthService();
 
-const COOKIE_OPTIONS = {
+const getCookieOptions = (req: Request) => ({
   httpOnly: true,
   secure: env.NODE_ENV === 'production',
   sameSite: 'lax' as const,
+  path: getClientApp(req) === 'admin' ? '/api/admin/v1/auth' : '/api/storefront/v1/auth',
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-};
+});
 
-const CLEAR_COOKIE_OPTIONS = {
+const getClearCookieOptions = (req: Request) => ({
   httpOnly: true,
   secure: env.NODE_ENV === 'production',
   sameSite: 'lax' as const,
-};
+  path: getClientApp(req) === 'admin' ? '/api/admin/v1/auth' : '/api/storefront/v1/auth',
+});
 
 function getClientApp(req: Request): 'admin' | 'storefront' {
   if (!req.clientApp) {
@@ -47,7 +49,7 @@ export class AuthController {
       const { user, tokens } = await authService.register(req.body, userAgent, ipAddress);
 
       // Customer registrations always set 'refreshToken'
-      res.cookie('refreshToken', tokens.refreshToken, COOKIE_OPTIONS);
+      res.cookie('refreshToken', tokens.refreshToken, getCookieOptions(req));
       sendCreated(res, { user, accessToken: tokens.accessToken }, 'User registered successfully');
     } catch (error) {
       next(error);
@@ -62,7 +64,7 @@ export class AuthController {
       const { user, tokens } = await authService.login(req.body, userAgent, ipAddress, clientApp);
 
       const cookieName = getRefreshTokenCookieName(req);
-      res.cookie(cookieName, tokens.refreshToken, COOKIE_OPTIONS);
+      res.cookie(cookieName, tokens.refreshToken, getCookieOptions(req));
       sendSuccess(res, { user, accessToken: tokens.accessToken }, 'Logged in successfully');
     } catch (error) {
       next(error);
@@ -85,7 +87,7 @@ export class AuthController {
       const { accessToken, newRefreshToken } = await authService.refresh(token, userAgent, ipAddress, clientApp);
 
       if (newRefreshToken) {
-        res.cookie(cookieName, newRefreshToken, COOKIE_OPTIONS);
+        res.cookie(cookieName, newRefreshToken, getCookieOptions(req));
       }
       sendSuccess(res, { accessToken }, 'Token refreshed successfully');
     } catch (error) {
@@ -102,7 +104,7 @@ export class AuthController {
         await authService.logout(token);
       }
       // Strictly clear ONLY the calling app's cookie so Storefront logout never clears Admin session and vice versa
-      res.clearCookie(cookieName, CLEAR_COOKIE_OPTIONS);
+      res.clearCookie(cookieName, getClearCookieOptions(req));
       sendSuccess(res, null, 'Logged out successfully');
     } catch (error) {
       next(error);
