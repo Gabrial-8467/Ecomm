@@ -177,4 +177,26 @@ export class AuthController {
       next(error);
     }
   }
+
+  async exportMyData(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = (req as any).user.id;
+      const data = await authService.exportMyData(userId);
+      sendSuccess(res, data, 'Personal data exported successfully');
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteMyAccount(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = (req as any).user.id;
+      const result = await authService.deleteMyAccount(userId, req.body?.password);
+      const cookieName = getRefreshTokenCookieName(req);
+      res.clearCookie(cookieName, getClearCookieOptions(req));
+      sendSuccess(res, null, result.message);
+    } catch (error) {
+      next(error);
+    }
+  }
 }

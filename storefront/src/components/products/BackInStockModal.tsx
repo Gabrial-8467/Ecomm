@@ -34,6 +34,7 @@ export const BackInStockModal: React.FC<BackInStockModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [dpdpConsent, setDpdpConsent] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -41,6 +42,7 @@ export const BackInStockModal: React.FC<BackInStockModalProps> = ({
       setPhone(user?.phone || '');
       setIsSuccess(false);
       setStatusMessage('');
+      setDpdpConsent(false);
     }
   }, [isOpen, user]);
 
@@ -50,6 +52,10 @@ export const BackInStockModal: React.FC<BackInStockModalProps> = ({
     e.preventDefault();
     if (!email.trim()) {
       toast.error('Please enter a valid email address');
+      return;
+    }
+    if (!dpdpConsent) {
+      toast.error('Please consent to receiving a one-time restock alert');
       return;
     }
 
@@ -236,10 +242,23 @@ export const BackInStockModal: React.FC<BackInStockModalProps> = ({
                 />
               </div>
 
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-neutral-50 border border-neutral-200/80 text-[11px] text-neutral-600 leading-relaxed cursor-pointer">
+                <input
+                  type="checkbox"
+                  required
+                  checked={dpdpConsent}
+                  onChange={(e) => setDpdpConsent(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 shrink-0"
+                />
+                <span>
+                  I consent to Grand Living using my email/phone solely to send a one-time restock notification for this product in line with our DPDP Privacy Policy.
+                </span>
+              </label>
+
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !dpdpConsent}
                   className="w-full py-3.5 px-6 bg-neutral-950 hover:bg-neutral-800 disabled:bg-neutral-400 text-white rounded-full text-xs uppercase tracking-widest font-semibold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isSubmitting ? (

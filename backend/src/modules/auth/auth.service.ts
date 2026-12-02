@@ -349,4 +349,181 @@ export class AuthService {
 
     return { message: 'Password changed successfully' };
   }
+
+  /**
+   * DPDP Act 2023 (Section 11): Export customer's personal data in structured JSON format.
+   */
+  async exportMyData(userId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        addresses: true,
+        orders: {
+          orderBy: { createdAt: 'desc' },
+          select: {
+            orderNumber: true,
+            status: true,
+            fulfillmentType: true,
+            subtotal: true,
+            discountAmount: true,
+            deliveryCharge: true,
+            taxAmount: true,
+            totalAmount: true,
+            deliveryAddress: true,
+            createdAt: true,
+            items: {
+              select: {
+                productName: true,
+                variantName: true,
+                sku: true,
+                quantity: true,
+                unitPrice: true,
+                totalPrice: true,
+              },
+            },
+          },
+        },
+        reviews: {
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            createdAt: true,
+            product: { select: { name: true, slug: true } },
+          },
+        },
+        wishlistItems: {
+          select: {
+            createdAt: true,
+            product: { select: { name: true, slug: true } },
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundError('User not found');
+    }
+
+    const backInStockSubscriptions = await prisma.backInStockSubscription.findMany({
+      where: {
+        OR: [
+          ...(user.email ? [{ email: user.email }] : []),
+          ...(user.phone ? [{ phone: user.phone }] : []),
+        ],
+      },
+      select: {
+        id: true,
+        email: true,
+        phone: true,
+        status: true,
+        createdAt: true,
+        product: { select: { name: true, slug: true } },
+      },
+    });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      act: 'Digital Personal Data Protection Act, 2023 (India)',
+      profile: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        status: user.status,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      },
+      addresses: user.addresses,
+      orders: user.orders,
+      reviews: user.reviews,
+      wishlistItems: user.wishlistItems,
+      backInStockSubscriptions,
+    };
+  }
+
+  /**
+   * DPDP Act 2023 (Section 12): Withdraw consent & erase customer PII while retaining anonymized GST records.
+   */
+  async deleteMyAccount(userId: string, password?: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.role !== 'CUSTOMER') {
+      throw new NotFoundError('Customer account not found');
+    }
+
+    if (user.passwordHash) {
+      if (!password) {
+        throw new BadRequestError('Please enter your current password to confirm account deletion');
+      }
+      const isValid = await bcrypt.compare(password, user.passwordHash);
+      if (!isValid) {
+        throw new BadRequestError('Incorrect password');
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.userSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      await tx.address.deleteMany({ where: { userId } });
+      await tx.wishlistItem.deleteMany({ where: { userId } });
+      await tx.review.deleteMany({ where: { userId } });
+      await tx.cart.deleteMany({ where: { userId } });
+
+      if (user.email || user.phone) {
+        await tx.backInStockSubscription.deleteMany({
+          where: {
+            OR: [
+              ...(user.email ? [{ email: user.email }] : []),
+              ...(user.phone ? [{ phone: user.phone }] : []),
+            ],
+          },
+        });
+      }
+
+      // Preserve order numbers & tax amounts for statutory GST compliance while scrubbing customer PII
+      await tx.order.updateMany({
+        where: { customerId: userId },
+        data: {
+          customerName: 'Deleted Customer',
+          customerPhone: 'REDACTED',
+          customerEmail: null,
+          customerNote: null,
+          deliveryAddress: {
+            fullName: 'REDACTED',
+            phone: 'REDACTED',
+            addressLine1: 'REDACTED',
+            addressLine2: null,
+            landmark: null,
+            city: 'REDACTED',
+            state: 'REDACTED',
+            pincode: '000000',
+          },
+        },
+      });
+
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          name: 'Deleted Customer',
+          email: null,
+          phone: `deleted_${userId}`,
+          passwordHash: null,
+          status: 'INACTIVE',
+        },
+      });
+    });
+
+    return { message: 'Your account and personal data have been erased in accordance with the DPDP Act, 2023.' };
+  }
 }

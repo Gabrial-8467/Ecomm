@@ -22,6 +22,8 @@ import {
   AlertTriangle,
   Loader2,
   X,
+  Download,
+  ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -51,6 +53,12 @@ export const AccountPage: React.FC = () => {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  // DPDP Data Rights State
+  const [isExportingData, setIsExportingData] = useState(false);
+  const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   // Address Modal/Form State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -582,6 +590,178 @@ export const AccountPage: React.FC = () => {
               </button>
             </div>
           </form>
+
+          {/* DPDP Act 2023 Data Principal Rights */}
+          <div className="bg-white rounded-3xl border border-neutral-200/80 p-8 shadow-xs space-y-5 mt-6">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-900 shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight text-neutral-900">
+                  Privacy &amp; DPDP Act Data Rights
+                </h2>
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  Exercise your rights under the Digital Personal Data Protection Act, 2023 (India).{' '}
+                  <Link to="/privacy" className="text-neutral-900 font-semibold underline">
+                    Read DPDP Notice
+                  </Link>
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80 flex flex-col justify-between gap-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-900">
+                    Right to Access (Section 11)
+                  </h3>
+                  <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
+                    Download a structured JSON copy of your profile, saved addresses, orders, reviews, and restock alerts.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isExportingData}
+                  onClick={async () => {
+                    setIsExportingData(true);
+                    try {
+                      const res = await api.get('/auth/my-data');
+                      const blob = new Blob([JSON.stringify(res.data?.data, null, 2)], {
+                        type: 'application/json',
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `grand-living-personal-data-${new Date().toISOString().slice(0, 10)}.json`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      URL.revokeObjectURL(url);
+                      toast.success('Personal data exported');
+                    } catch (err: any) {
+                      toast.error(err.response?.data?.error?.message || 'Failed to export personal data');
+                    } finally {
+                      setIsExportingData(false);
+                    }
+                  }}
+                  className="w-full py-2.5 px-4 bg-white hover:bg-neutral-100 text-neutral-900 border border-neutral-200 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isExportingData ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  <span>{isExportingData ? 'Preparing Export...' : 'Download My Data (JSON)'}</span>
+                </button>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-rose-50/50 border border-rose-200/80 flex flex-col justify-between gap-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-rose-900">
+                    Right to Erasure (Section 12)
+                  </h3>
+                  <p className="text-xs text-rose-800/80 mt-1 leading-relaxed">
+                    Withdraw consent and permanently erase your personal details. Financial GST invoice totals remain anonymized for tax law compliance.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteAccountPassword('');
+                    setDeleteAccountModalOpen(true);
+                  }}
+                  className="w-full py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Account &amp; Erase Data</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {deleteAccountModalOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-xs"
+              onClick={() => !isDeletingAccount && setDeleteAccountModalOpen(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="dpdp-delete-account-title"
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white rounded-3xl max-w-md w-full p-6 space-y-5 border border-neutral-200 shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 id="dpdp-delete-account-title" className="text-base font-bold text-neutral-950">
+                      Confirm Account &amp; Data Erasure
+                    </h3>
+                    <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
+                      This will permanently erase your profile, addresses, wishlist, and personal order identifiers under DPDP Act Section 12.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isDeletingAccount}
+                    onClick={() => setDeleteAccountModalOpen(false)}
+                    className="p-1 text-neutral-400 hover:text-neutral-700 rounded-lg cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setIsDeletingAccount(true);
+                    try {
+                      await api.delete('/auth/me', {
+                        data: { password: deleteAccountPassword },
+                      });
+                      toast.success('Your account and personal data have been erased.');
+                      setDeleteAccountModalOpen(false);
+                      setUser(null);
+                      navigate('/', { replace: true });
+                    } catch (err: any) {
+                      toast.error(err.response?.data?.error?.message || 'Failed to delete account');
+                    } finally {
+                      setIsDeletingAccount(false);
+                    }
+                  }}
+                  className="space-y-4"
+                >
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600 mb-1.5">
+                      Enter Current Password to Confirm
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={deleteAccountPassword}
+                      onChange={(e) => setDeleteAccountPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full px-4 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-xs text-neutral-900 focus:outline-none focus:ring-1 focus:ring-rose-600"
+                    />
+                  </div>
+                  <div className="flex items-center justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      disabled={isDeletingAccount}
+                      onClick={() => setDeleteAccountModalOpen(false)}
+                      className="px-4 py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-xl text-xs font-semibold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isDeletingAccount}
+                      className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      {isDeletingAccount && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Erase My Account</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

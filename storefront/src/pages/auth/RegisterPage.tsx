@@ -17,12 +17,17 @@ export const RegisterPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [dpdpConsent, setDpdpConsent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!phone || phone.length < 10) {
       toast.error('Please enter a valid phone number (e.g. +919876543210)');
+      return;
+    }
+    if (!dpdpConsent) {
+      toast.error('Please review and accept the DPDP Privacy Notice to create an account');
       return;
     }
 
@@ -123,9 +128,26 @@ export const RegisterPage: React.FC = () => {
             </div>
           </div>
 
+          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-neutral-50 border border-neutral-200/80 text-[11px] text-neutral-600 leading-relaxed cursor-pointer">
+            <input
+              type="checkbox"
+              required
+              checked={dpdpConsent}
+              onChange={(e) => setDpdpConsent(e.target.checked)}
+              className="mt-0.5 w-4 h-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 shrink-0"
+            />
+            <span>
+              I consent to Grand Living collecting and processing my name, mobile number, and optional email for account management, order verification, and delivery under the{' '}
+              <Link to="/privacy" className="text-neutral-900 font-semibold underline" target="_blank" rel="noopener noreferrer">
+                DPDP Privacy Policy
+              </Link>
+              . I understand I may access or erase my data anytime.
+            </span>
+          </label>
+
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || !dpdpConsent}
             className="w-full py-3.5 bg-neutral-900 hover:bg-neutral-800 text-white font-medium rounded-full text-xs uppercase tracking-wider transition-all shadow-lg shadow-neutral-900/25 hover:shadow-xl hover:shadow-neutral-900/30 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none"
           >
             {isLoading ? 'Creating Account...' : 'Create Account'}

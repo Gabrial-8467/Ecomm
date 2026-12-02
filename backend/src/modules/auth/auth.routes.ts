@@ -9,6 +9,7 @@ import {
   resetPasswordSchema,
   updateProfileSchema,
   changePasswordSchema,
+  deleteAccountSchema,
 } from './auth.validation.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/role.js';
@@ -60,3 +61,5 @@ storefrontAuthRoutes.post(
 );
 storefrontAuthRoutes.post('/forgot-password', authLimiter, validate({ body: forgotPasswordSchema }), controller.forgotPassword);
 storefrontAuthRoutes.post('/reset-password', authLimiter, validate({ body: resetPasswordSchema }), controller.resetPassword);
+storefrontAuthRoutes.get('/my-data', requireAuth, requireRole('CUSTOMER'), controller.exportMyData);
+storefrontAuthRoutes.delete('/me', requireAuth, requireRole('CUSTOMER'), validate({ body: deleteAccountSchema }), controller.deleteMyAccount);

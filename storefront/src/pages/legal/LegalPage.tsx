@@ -92,39 +92,81 @@ export const LegalPage: React.FC = () => {
         {activeTab === 'privacy' && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 mb-1">Privacy Policy</h2>
-              <p className="text-xs text-neutral-400">Last updated: January 2026</p>
+              <h2 className="text-2xl font-semibold tracking-tight text-neutral-900 mb-1">
+                Privacy Policy &amp; DPDP Act Compliance
+              </h2>
+              <p className="text-xs text-neutral-400">
+                Updated in accordance with the Digital Personal Data Protection Act, 2023 (India)
+              </p>
             </div>
 
             <section className="space-y-2">
-              <h3 className="font-semibold text-neutral-900 text-sm uppercase tracking-wider">1. Information We Collect</h3>
+              <h3 className="font-semibold text-neutral-900 text-sm uppercase tracking-wider">
+                1. Itemized Notice &amp; Personal Data We Collect (DPDP Section 5)
+              </h3>
               <p>
-                When you place an order with Grand Living or browse our digital catalog, we collect essential information required to verify and fulfill your order:
+                Grand Living Furniture &amp; Electronics acts as the Data Fiduciary for personal data collected on this platform. We collect only the minimum personal data strictly necessary to verify and fulfill your orders:
               </p>
               <ul className="list-disc pl-5 space-y-1 text-xs">
-                <li><strong>Contact Information:</strong> Your full name, mobile phone number, and optional email address.</li>
-                <li><strong>Delivery Coordinates:</strong> Flat/house number, street address, landmark, city, and 6-digit postal pincode.</li>
-                <li><strong>Order History:</strong> Product items selected, variant specifications, and delivery slot preferences.</li>
+                <li><strong>Contact Information:</strong> Full name, mobile phone number, and optional email address.</li>
+                <li><strong>Delivery Coordinates:</strong> Flat/house number, street address, landmark, city, state, and 6-digit postal pincode.</li>
+                <li><strong>Order &amp; Service Records:</strong> Items purchased, delivery slot preferences, warranty/GST invoice records, and optional product reviews or restock alerts.</li>
               </ul>
             </section>
 
             <section className="space-y-2">
-              <h3 className="font-semibold text-neutral-900 text-sm uppercase tracking-wider">2. How We Use Your Data</h3>
+              <h3 className="font-semibold text-neutral-900 text-sm uppercase tracking-wider">
+                2. Purpose Limitation &amp; Consent (DPDP Section 6)
+              </h3>
               <p>
-                We do not sell, rent, or trade your personal information to third-party telemarketers or advertisers. Your data is used strictly for:
+                We process your personal data strictly for specified, lawful purposes based on your explicit consent or legitimate fulfillment requirements. We never sell or rent your data to third-party advertisers:
               </p>
               <ul className="list-disc pl-5 space-y-1 text-xs">
-                <li>Showroom verification call prior to dispatching high-value items.</li>
-                <li>Navigating our delivery van driver directly to your room or floor.</li>
-                <li>Generating official GST tax invoices for manufacturer warranty registration.</li>
-                <li>Processing return, replacement, or repair requests.</li>
+                <li>Order confirmation calls and doorstep delivery verification (including 4-digit Delivery OTP).</li>
+                <li>Dispatching our local delivery fleet and installation technicians.</li>
+                <li>Generating official GST tax invoices required under Indian tax law and for manufacturer warranties.</li>
+                <li>Sending optional back-in-stock alerts only when explicitly requested by you.</li>
               </ul>
             </section>
 
             <section className="space-y-2">
-              <h3 className="font-semibold text-neutral-900 text-sm uppercase tracking-wider">3. Data Security</h3>
+              <h3 className="font-semibold text-neutral-900 text-sm uppercase tracking-wider">
+                3. Your Rights as a Data Principal (DPDP Sections 11–13)
+              </h3>
+              <p>Under the DPDP Act, 2023, you have the right to:</p>
+              <ul className="list-disc pl-5 space-y-1 text-xs">
+                <li><strong>Right to Access:</strong> Download a structured copy of your personal data anytime from{' '}
+                  <Link to="/account" className="text-neutral-900 font-semibold underline">My Account → Security &amp; Privacy</Link>.
+                </li>
+                <li><strong>Right to Correction &amp; Updating:</strong> Update your profile name, email, and saved addresses directly in your account.</li>
+                <li><strong>Right to Erasure &amp; Withdrawal of Consent:</strong> Permanently delete your account and erase personal identifiers from{' '}
+                  <Link to="/account" className="text-neutral-900 font-semibold underline">My Account → Security &amp; Privacy</Link> (subject to statutory GST/tax invoice retention where applicable, with personal identifiers anonymized).
+                </li>
+                <li><strong>Right of Grievance Redressal:</strong> Contact our Grievance Officer below for any privacy concern.</li>
+              </ul>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="font-semibold text-neutral-900 text-sm uppercase tracking-wider">
+                4. Data Security &amp; Retention
+              </h3>
               <p>
-                Account passwords are encrypted using industry-standard bcrypt hashing. Sessions are secured with signed JSON Web Tokens (JWT). Payment transactions made via Cash on Delivery or doorstep UPI are settled directly with our verified staff.
+                Passwords are protected with bcrypt hashing, sessions use signed JSON Web Tokens (JWT) with HTTP-only refresh cookies, and personal data is retained only as long as your account is active or as required by applicable Indian tax and accounting laws.
+              </p>
+            </section>
+
+            <section className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-1.5">
+              <h3 className="font-semibold text-neutral-900 text-xs uppercase tracking-wider">
+                5. Grievance Officer (DPDP Act Section 13)
+              </h3>
+              <p className="text-xs text-neutral-600">
+                <strong>Designation:</strong> Data Protection &amp; Grievance Officer, Grand Living Furniture &amp; Electronics
+              </p>
+              <p className="text-xs text-neutral-600">
+                <strong>Email:</strong> support@grandlivingstore.com • <strong>Phone:</strong> +91 98765 43210
+              </p>
+              <p className="text-xs text-neutral-500">
+                <strong>Showroom Address:</strong> Sector 82, JLPL Industrial Area, Mohali, Punjab 160055 • Grievances are acknowledged and resolved within statutory timelines.
               </p>
             </section>
           </div>
